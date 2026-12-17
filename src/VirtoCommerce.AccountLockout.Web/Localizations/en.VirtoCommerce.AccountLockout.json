@@ -1,0 +1,24 @@
+{
+  "account-lockout": {
+    "blades": {
+      "hello-world": {
+        "title": "Hello world blade"
+      }
+    }
+  },
+  "permissions": {
+    "account-lockout:access": "Open Account Lockout menu",
+    "account-lockout:create": "Create Account Lockout related data",
+    "account-lockout:read": "View Account Lockout related data",
+    "account-lockout:update": "Update Account Lockout related data",
+    "account-lockout:delete": "Delete Account Lockout related data"
+  },
+  "settings": {
+    "AccountLockout": {
+      "Enabled": {
+        "title": "Account Lockout Enabled",
+        "description": "Account Lockout Enabled setting"
+      }
+    }
+  }
+}

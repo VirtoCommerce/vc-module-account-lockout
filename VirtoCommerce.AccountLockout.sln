@@ -1,0 +1,84 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.4.11605.240 stable
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{77D55020-4180-4CE5-86AE-E12D42865D1C}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtoCommerce.AccountLockout.Web", "src\VirtoCommerce.AccountLockout.Web\VirtoCommerce.AccountLockout.Web.csproj", "{619843E0-52CA-4881-B52B-7ACC30AEE6FD}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtoCommerce.AccountLockout.Data", "src\VirtoCommerce.AccountLockout.Data\VirtoCommerce.AccountLockout.Data.csproj", "{DE12458F-DB6B-440C-B129-2104A7789161}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtoCommerce.AccountLockout.Core", "src\VirtoCommerce.AccountLockout.Core\VirtoCommerce.AccountLockout.Core.csproj", "{AC7EF586-2392-4C3A-BF82-2463A0E2678E}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtoCommerce.AccountLockout.Data.MySql", "src\VirtoCommerce.AccountLockout.Data.MySql\VirtoCommerce.AccountLockout.Data.MySql.csproj", "{7A8C53AE-3356-46FF-B849-E592746B2EE0}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtoCommerce.AccountLockout.Data.PostgreSql", "src\VirtoCommerce.AccountLockout.Data.PostgreSql\VirtoCommerce.AccountLockout.Data.PostgreSql.csproj", "{E4EF0AC3-9792-45A7-8A93-898381AC2A9E}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtoCommerce.AccountLockout.Data.SqlServer", "src\VirtoCommerce.AccountLockout.Data.SqlServer\VirtoCommerce.AccountLockout.Data.SqlServer.csproj", "{6BE77C0C-D03D-41B5-A844-19218A35CD30}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{94E3CF26-DB27-42A3-9013-879D7B496B89}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "VirtoCommerce.AccountLockout.Tests", "tests\VirtoCommerce.AccountLockout.Tests\VirtoCommerce.AccountLockout.Tests.csproj", "{3FADD38F-C273-4B5D-959D-3D106C05A4F9}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{EB933AE6-31AB-4ABF-9FE6-8C131A5D1AB5}"
+	ProjectSection(SolutionItems) = preProject
+		.editorconfig = .editorconfig
+		.gitignore = .gitignore
+		Directory.Build.props = Directory.Build.props
+		LICENSE = LICENSE
+		module.ignore = module.ignore
+		README.md = README.md
+		VirtoCommerce.AccountLockout.sln.DotSettings = VirtoCommerce.AccountLockout.sln.DotSettings
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{619843E0-52CA-4881-B52B-7ACC30AEE6FD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{619843E0-52CA-4881-B52B-7ACC30AEE6FD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{619843E0-52CA-4881-B52B-7ACC30AEE6FD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{619843E0-52CA-4881-B52B-7ACC30AEE6FD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DE12458F-DB6B-440C-B129-2104A7789161}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DE12458F-DB6B-440C-B129-2104A7789161}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DE12458F-DB6B-440C-B129-2104A7789161}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DE12458F-DB6B-440C-B129-2104A7789161}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AC7EF586-2392-4C3A-BF82-2463A0E2678E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AC7EF586-2392-4C3A-BF82-2463A0E2678E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AC7EF586-2392-4C3A-BF82-2463A0E2678E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AC7EF586-2392-4C3A-BF82-2463A0E2678E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7A8C53AE-3356-46FF-B849-E592746B2EE0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7A8C53AE-3356-46FF-B849-E592746B2EE0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7A8C53AE-3356-46FF-B849-E592746B2EE0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7A8C53AE-3356-46FF-B849-E592746B2EE0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E4EF0AC3-9792-45A7-8A93-898381AC2A9E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E4EF0AC3-9792-45A7-8A93-898381AC2A9E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E4EF0AC3-9792-45A7-8A93-898381AC2A9E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E4EF0AC3-9792-45A7-8A93-898381AC2A9E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6BE77C0C-D03D-41B5-A844-19218A35CD30}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6BE77C0C-D03D-41B5-A844-19218A35CD30}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6BE77C0C-D03D-41B5-A844-19218A35CD30}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6BE77C0C-D03D-41B5-A844-19218A35CD30}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3FADD38F-C273-4B5D-959D-3D106C05A4F9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3FADD38F-C273-4B5D-959D-3D106C05A4F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3FADD38F-C273-4B5D-959D-3D106C05A4F9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3FADD38F-C273-4B5D-959D-3D106C05A4F9}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{619843E0-52CA-4881-B52B-7ACC30AEE6FD} = {77D55020-4180-4CE5-86AE-E12D42865D1C}
+		{DE12458F-DB6B-440C-B129-2104A7789161} = {77D55020-4180-4CE5-86AE-E12D42865D1C}
+		{AC7EF586-2392-4C3A-BF82-2463A0E2678E} = {77D55020-4180-4CE5-86AE-E12D42865D1C}
+		{7A8C53AE-3356-46FF-B849-E592746B2EE0} = {77D55020-4180-4CE5-86AE-E12D42865D1C}
+		{E4EF0AC3-9792-45A7-8A93-898381AC2A9E} = {77D55020-4180-4CE5-86AE-E12D42865D1C}
+		{6BE77C0C-D03D-41B5-A844-19218A35CD30} = {77D55020-4180-4CE5-86AE-E12D42865D1C}
+		{3FADD38F-C273-4B5D-959D-3D106C05A4F9} = {94E3CF26-DB27-42A3-9013-879D7B496B89}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {C95ECE66-3486-4982-9947-B20DDBD2C096}
+	EndGlobalSection
+EndGlobal
