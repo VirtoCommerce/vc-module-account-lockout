@@ -3,17 +3,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.AccountLockout.Core.Services;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Jobs;
 using VirtoCommerce.Platform.Core.Security;
-using VirtoCommerce.Platform.Core.Security.Search;
 
 namespace VirtoCommerce.AccountLockout.Data.Jobs;
 
 public class AccountLockoutJob(
-    IUserSearchService userSearchService,
+    IScopedFactory<UserManager<ApplicationUser>> userManagerFactory,
     IEnumerable<ILockoutRule> rules,
     IDistributedLock distributedLock,
     TimeProvider timeProvider,
@@ -38,19 +40,13 @@ public class AccountLockoutJob(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var lockoutRules = rules.ToList();
         var processed = 0;
+        string lastUserId = null;
 
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var criteria = new UserSearchCriteria
-            {
-                Sort = nameof(ApplicationUser.Id),
-                Skip = processed,
-                Take = PageSize,
-            };
-
-            var users = (await userSearchService.SearchUsersAsync(criteria)).Results;
+            var users = await GetUsersAfterAsync(lastUserId, cancellationToken);
 
             if (users.Count == 0)
             {
@@ -59,10 +55,11 @@ public class AccountLockoutJob(
 
             foreach (var rule in lockoutRules)
             {
-                await rule.ProcessAsync(users.ToList(), now, cancellationToken);
+                await rule.ProcessAsync(users, now, cancellationToken);
             }
 
             processed += users.Count;
+            lastUserId = users[^1].Id;
 
             if (users.Count < PageSize)
             {
@@ -71,5 +68,21 @@ public class AccountLockoutJob(
         }
 
         logger.LogInformation("Account lockout: the job checked {Count} user(s)", processed);
+    }
+
+    protected virtual async Task<IReadOnlyList<ApplicationUser>> GetUsersAfterAsync(string lastUserId, CancellationToken cancellationToken)
+    {
+        using var userManager = userManagerFactory.Create();
+        var query = userManager.Value.Users.AsNoTracking();
+
+        if (lastUserId != null)
+        {
+            query = query.Where(x => string.Compare(x.Id, lastUserId) > 0);
+        }
+
+        return await query
+            .OrderBy(x => x.Id)
+            .Take(PageSize)
+            .ToListAsync(cancellationToken);
     }
 }

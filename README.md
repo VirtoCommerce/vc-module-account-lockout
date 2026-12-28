@@ -20,7 +20,7 @@ Dependencies: Notifications, Store.
 | Days without sign-in until lock | Positive number | Administrator and Manager 90, Customer and "Other user types" 365 |
 | Warning days | Days before the lock, comma-separated; `none` for no warnings | `7,1` |
 
-The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; its settings appear after a restart. An empty global value of days or warning days of any type takes the value of "Other user types". The store mode `Inherit` takes the global policy; otherwise an empty store value takes the global value.
+The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; its settings appear after a restart. An empty global value of days or warning days of any type takes the value of "Other user types". The store mode `Inherit` takes the global policy; otherwise a store value that was never set takes the global value. A saved store value cannot be emptied again: to return a store to the global policy, set its mode to `Inherit`.
 
 The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock by an administrator. A policy whose warning days are not smaller than the days until lock is not applied: the job passes its users over and writes this to the log.
 
@@ -32,7 +32,7 @@ When `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `true`, `CronAut
 
 ## Job
 
-`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it.
+`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it. A lock that the platform saved but that ended with an error, for example in a handler of `UserChangedEvent`, is journalled and notified as usual.
 
 ## Upcoming locks
 
@@ -51,7 +51,7 @@ Template data: `user_name`, `days_left`, `lock_date`, `store_name`, `store_url`,
 
 | Endpoint | Content |
 |---|---|
-| `POST api/account-lockout/locked/search` | Users locked for inactivity |
+| `POST api/account-lockout/locked/search` | Users locked for inactivity; `mode` is empty |
 | `POST api/account-lockout/upcoming/search` | Users whose period ends between now and `lockWithinDays` days ahead (30 by default), with the lock date and the mode |
 | `POST api/account-lockout/journal/search` | Journal of warnings, locks, unlocks and skipped users |
 | `GET api/account-lockout/users/{userId}/policy` | The policy that applies to a user |

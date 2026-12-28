@@ -24,5 +24,5 @@ public class InactiveUser
 
     public int? WarningDay { get; set; }
 
-    public InactivityLockoutMode Mode { get; set; }
+    public InactivityLockoutMode? Mode { get; set; }
 }

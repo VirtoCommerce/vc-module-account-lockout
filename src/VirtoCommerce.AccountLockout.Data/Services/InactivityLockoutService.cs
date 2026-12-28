@@ -94,10 +94,18 @@ public class InactivityLockoutService(
                 return false;
             }
         }
-        catch
+        catch (Exception ex)
         {
-            await stateService.RevertLockAsync(user.Id);
-            throw;
+            currentUser = await FindUserAsync(user.Id);
+
+            if (currentUser == null || !InactivityEvaluator.IsLocked(currentUser, now))
+            {
+                await stateService.RevertLockAsync(user.Id);
+                throw;
+            }
+
+            logger.LogError(ex, "Account lockout: user {UserId} is locked, but the lock ended with an error", user.Id);
+            result = IdentityResult.Success;
         }
 
         logger.LogInformation("Account lockout: user {UserId} locked for inactivity since {InactiveSince}", user.Id, decision.InactiveSince);

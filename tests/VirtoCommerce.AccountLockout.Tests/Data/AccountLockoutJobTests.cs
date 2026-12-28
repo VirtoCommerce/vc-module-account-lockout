@@ -15,7 +15,6 @@ using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.Jobs;
 using VirtoCommerce.Platform.Core.Security;
-using VirtoCommerce.Platform.Core.Security.Search;
 using VirtoCommerce.Platform.Core.Settings;
 using Xunit;
 using static VirtoCommerce.AccountLockout.Tests.TestData;
@@ -23,21 +22,21 @@ using static VirtoCommerce.AccountLockout.Tests.TestData;
 namespace VirtoCommerce.AccountLockout.Tests.Data;
 
 [Trait("Category", "Unit")]
-public class AccountLockoutJobTests : DatabaseTestsBase
+public class AccountLockoutJobTests : SecurityDatabaseTestsBase
 {
     private readonly Mock<IDistributedLock> _distributedLock = new();
     private readonly Mock<IEventPublisher> _eventPublisher = new();
     private readonly Mock<IUserLockoutService> _userLockoutService = new();
-    private readonly Mock<UserManager<ApplicationUser>> _userManager = new(Mock.Of<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
+    private readonly Mock<UserManager<ApplicationUser>> _userManager;
     private readonly List<ApplicationUser> _users = [];
 
     public AccountLockoutJobTests()
     {
+        _userManager = CreateUserManager();
         _userManager.Setup(x => x.FindByIdAsync(It.IsAny<string>())).ReturnsAsync((string id) => _users.Single(x => x.Id == id));
         _userLockoutService
             .Setup(x => x.LockAsync(It.IsAny<ApplicationUser>()))
-            .Callback((ApplicationUser user) => user.LockoutEnd = DateTimeOffset.MaxValue)
-            .ReturnsAsync(IdentityResult.Success);
+            .Returns((ApplicationUser user) => LockAsync(user));
         _distributedLock
             .Setup(x => x.TryAcquireAsync(AccountLockoutJob.LockResource, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Mock.Of<IDistributedLockHandle>());
@@ -47,9 +46,9 @@ public class AccountLockoutJobTests : DatabaseTestsBase
     public async Task Execute_Should_WarnAndLockOnce_When_JobRunsTwice()
     {
         // Arrange
-        var overdueUser = AddUser(400);
-        var warnedUser = AddUser(360);
-        var activeUser = AddUser(10);
+        var overdueUser = await AddUserAsync(400);
+        var warnedUser = await AddUserAsync(360);
+        var activeUser = await AddUserAsync(10);
         var job = CreateJob();
 
         // Act
@@ -58,7 +57,7 @@ public class AccountLockoutJobTests : DatabaseTestsBase
 
         // Assert
         _userLockoutService.Verify(x => x.LockAsync(overdueUser), Times.Once);
-        _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityWarnedEvent>(e => e.User == warnedUser && e.WarningDay == 7), default), Times.Once);
+        _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityWarnedEvent>(e => e.User.Id == warnedUser.Id && e.WarningDay == 7), default), Times.Once);
         _eventPublisher.Verify(x => x.Publish(It.Is<UserLockedForInactivityEvent>(e => e.User == overdueUser), default), Times.Once);
 
         var journal = await new LockoutJournalSearchService(CreateRepository).SearchAsync(new LockoutJournalSearchCriteria { Take = 10 });
@@ -72,7 +71,7 @@ public class AccountLockoutJobTests : DatabaseTestsBase
     public async Task Execute_Should_SkipRun_When_PreviousRunHoldsLock()
     {
         // Arrange
-        var overdueUser = AddUser(400);
+        var overdueUser = await AddUserAsync(400);
         _distributedLock
             .Setup(x => x.TryAcquireAsync(AccountLockoutJob.LockResource, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IDistributedLockHandle)null);
@@ -88,7 +87,7 @@ public class AccountLockoutJobTests : DatabaseTestsBase
     public async Task Execute_Should_LockUserOnNextRun_When_PreviousRunStoppedBeforeLock()
     {
         // Arrange
-        var user = AddUser(400);
+        var user = await AddUserAsync(400);
         var stateService = new UserInactivityStateService(CreateRepository);
         await stateService.TryMarkLockedAsync(user.Id, Now.AddDays(-1));
 
@@ -105,25 +104,42 @@ public class AccountLockoutJobTests : DatabaseTestsBase
         Assert.Equal(LockoutJournalEventType.Locked, Assert.Single(journal.Results).EventType);
     }
 
-    private ApplicationUser AddUser(int daysSinceSignIn)
+    [Fact]
+    public async Task Execute_Should_CheckEveryUser_When_UsersTakeSeveralPages()
+    {
+        // Arrange
+        for (var i = 0; i < AccountLockoutJob.PageSize + 1; i++)
+        {
+            await AddUserAsync(400);
+        }
+
+        // Act
+        await CreateJob().Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+
+        // Assert
+        _userLockoutService.Verify(x => x.LockAsync(It.IsAny<ApplicationUser>()), Times.Exactly(AccountLockoutJob.PageSize + 1));
+    }
+
+    private async Task<ApplicationUser> AddUserAsync(int daysSinceSignIn)
     {
         var user = User(daysSinceSignIn);
+        user.UserName = user.Id;
+        await SaveUserAsync(user);
         _users.Add(user);
 
         return user;
     }
 
+    private async Task<IdentityResult> LockAsync(ApplicationUser user)
+    {
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+        await SetLockoutEndAsync(user.Id, user.LockoutEnd);
+
+        return IdentityResult.Success;
+    }
+
     private AccountLockoutJob CreateJob()
     {
-        var userSearchService = new Mock<IUserSearchService>();
-        userSearchService
-            .Setup(x => x.SearchUsersAsync(It.IsAny<UserSearchCriteria>()))
-            .ReturnsAsync((UserSearchCriteria criteria) => new UserSearchResult
-            {
-                TotalCount = _users.Count,
-                Results = _users.OrderBy(x => x.Id).Skip(criteria.Skip).Take(criteria.Take).ToList(),
-            });
-
         var stateService = new UserInactivityStateService(CreateRepository);
         var lockoutService = new InactivityLockoutService(
             stateService,
@@ -134,7 +150,7 @@ public class AccountLockoutJobTests : DatabaseTestsBase
             NullLogger<InactivityLockoutService>.Instance);
         var rule = new InactivityLockoutRule(CreatePolicyResolver(), stateService, lockoutService, NullLogger<InactivityLockoutRule>.Instance);
 
-        return new AccountLockoutJob(userSearchService.Object, [rule], _distributedLock.Object, new TestTimeProvider(Now), NullLogger<AccountLockoutJob>.Instance);
+        return new AccountLockoutJob(ScopedFactory.Of(_userManager.Object), [rule], _distributedLock.Object, new TestTimeProvider(Now), NullLogger<AccountLockoutJob>.Instance);
     }
 
     private static InactivityPolicyResolver CreatePolicyResolver()

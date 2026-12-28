@@ -1,9 +1,5 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Moq;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Core.Services;
@@ -15,28 +11,15 @@ using static VirtoCommerce.AccountLockout.Tests.TestData;
 namespace VirtoCommerce.AccountLockout.Tests.Data;
 
 [Trait("Category", "Unit")]
-public sealed class UpcomingLockSearchServiceTests : DatabaseTestsBase
+public sealed class UpcomingLockSearchServiceTests : SecurityDatabaseTestsBase
 {
     private const string StoreId = "B2B-store";
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
-    private readonly SqliteSecurityDbContext _securityDbContext;
     private readonly Mock<IInactivityPolicyResolver> _policyResolver = new();
 
     public UpcomingLockSearchServiceTests()
     {
-        _connection.Open();
-        _securityDbContext = new SqliteSecurityDbContext(new DbContextOptionsBuilder<SqliteSecurityDbContext>().UseSqlite(_connection).Options);
-        _securityDbContext.Database.EnsureCreated();
-
         SetupPolicy(string.Empty, Policy());
-    }
-
-    public override void Dispose()
-    {
-        _securityDbContext.Dispose();
-        _connection.Dispose();
-        base.Dispose();
     }
 
     [Fact]
@@ -187,35 +170,20 @@ public sealed class UpcomingLockSearchServiceTests : DatabaseTestsBase
         _policyResolver.Setup(x => x.ResolveAsync("Customer", storeId)).ReturnsAsync(policy);
     }
 
-    private async Task<ApplicationUser> AddUserAsync(string userName, int daysSinceSignIn, Action<ApplicationUser> configure = null)
+    private Task<ApplicationUser> AddUserAsync(string userName, int daysSinceSignIn, Action<ApplicationUser> configure = null)
     {
         var user = User(daysSinceSignIn);
         user.UserName = userName;
         user.NormalizedUserName = userName.ToUpperInvariant();
         configure?.Invoke(user);
 
-        var createdDate = user.CreatedDate;
-        _securityDbContext.Users.Add(user);
-        await _securityDbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-        await RestoreCreatedDateAsync(user.Id, createdDate);
-
-        return user;
-    }
-
-    private Task RestoreCreatedDateAsync(string userId, DateTime createdDate)
-    {
-        return _securityDbContext.Users
-            .Where(x => x.Id == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedDate, createdDate), TestContext.Current.CancellationToken);
+        return SaveUserAsync(user);
     }
 
     private Task<InactiveUserSearchResult> SearchAsync(int? withinDays, int skip = 0, int take = 20)
     {
-        var userManager = new Mock<UserManager<ApplicationUser>>(Mock.Of<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
-        userManager.Setup(x => x.Users).Returns(_securityDbContext.Users);
-
         var service = new UpcomingLockSearchService(
-            ScopedFactory.Of(userManager.Object),
+            ScopedFactory.Of(CreateUserManager().Object),
             new UserInactivityStateService(CreateRepository),
             _policyResolver.Object,
             new TestTimeProvider(Now));

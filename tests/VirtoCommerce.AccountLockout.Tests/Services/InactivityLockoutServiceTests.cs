@@ -149,6 +149,46 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
+    public async Task LockAsync_Should_KeepMarkAndWriteJournal_When_LockIsSavedButUserChangedHandlerFails()
+    {
+        // Arrange
+        var user = User(400);
+        var lockedUser = User(400);
+        lockedUser.Id = user.Id;
+        lockedUser.LockoutEnd = DateTimeOffset.MaxValue;
+        _userManager.SetupSequence(x => x.FindByIdAsync(user.Id)).ReturnsAsync(user).ReturnsAsync(lockedUser);
+        _stateService.Setup(x => x.TryMarkLockedAsync(user.Id, Now)).ReturnsAsync(true);
+        _userLockoutService.Setup(x => x.LockAsync(It.IsAny<ApplicationUser>())).ThrowsAsync(new InvalidOperationException());
+
+        // Act
+        var result = await CreateService().LockAsync(user, Policy(), Decision(user), Now);
+
+        // Assert
+        Assert.True(result);
+        _stateService.Verify(x => x.RevertLockAsync(It.IsAny<string>()), Times.Never);
+        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Locked && e.UserId == user.Id)), Times.Once);
+        _eventPublisher.Verify(x => x.Publish(It.IsAny<UserLockedForInactivityEvent>(), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task LockAsync_Should_RevertMarkAndRethrow_When_LockFailsBeforeItIsSaved()
+    {
+        // Arrange
+        var user = User(400);
+        SetupCurrentUser(user);
+        _stateService.Setup(x => x.TryMarkLockedAsync(user.Id, Now)).ReturnsAsync(true);
+        _userLockoutService.Setup(x => x.LockAsync(It.IsAny<ApplicationUser>())).ThrowsAsync(new InvalidOperationException());
+
+        // Act
+        var action = () => CreateService().LockAsync(user, Policy(), Decision(user), Now);
+
+        // Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(action);
+        _stateService.Verify(x => x.RevertLockAsync(user.Id), Times.Once);
+        _journalService.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task LockAsync_Should_KeepLock_When_LockedEventFails()
     {
         // Arrange
