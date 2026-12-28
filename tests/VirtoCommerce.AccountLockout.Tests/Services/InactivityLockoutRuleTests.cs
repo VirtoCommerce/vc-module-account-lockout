@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using VirtoCommerce.AccountLockout.Core.Models;
+using VirtoCommerce.AccountLockout.Core.Services;
+using VirtoCommerce.AccountLockout.Data.Services;
+using VirtoCommerce.Platform.Core.Security;
+using Xunit;
+using static VirtoCommerce.AccountLockout.Tests.TestData;
+
+namespace VirtoCommerce.AccountLockout.Tests.Services;
+
+[Trait("Category", "Unit")]
+public class InactivityLockoutRuleTests
+{
+    private readonly Mock<IInactivityPolicyResolver> _policyResolver = new();
+    private readonly Mock<IUserInactivityStateService> _stateService = new();
+    private readonly Mock<IInactivityLockoutService> _lockoutService = new();
+    private readonly Dictionary<string, UserInactivityState> _states = [];
+
+    public InactivityLockoutRuleTests()
+    {
+        _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(Policy());
+        _stateService.Setup(x => x.GetByUserIdsAsync(It.IsAny<IEnumerable<string>>())).ReturnsAsync(_states);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_LockUser_When_UserIsPastLimit()
+    {
+        // Arrange
+        var user = User(400);
+
+        // Act
+        await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
+
+        // Assert
+        _lockoutService.Verify(x => x.LockAsync(user, It.IsAny<InactivityPolicy>(), It.Is<InactivityDecision>(d => d.Action == InactivityAction.Lock), Now), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_ClearOldWarningBeforeNewOne_When_UserSignedInAfterIt()
+    {
+        // Arrange
+        var user = User(84);
+        _states[user.Id] = new UserInactivityState { UserId = user.Id, WarningDay = 1, WarningDate = Now.AddDays(-200) };
+
+        // Act
+        await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
+
+        // Assert
+        _stateService.Verify(x => x.ClearWarningAsync(user.Id), Times.Once);
+        _lockoutService.Verify(x => x.WarnAsync(user, It.IsAny<InactivityPolicy>(), It.Is<InactivityDecision>(d => d.WarningDay == 7 && d.PreviousWarningDay == null), Now), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_ContinueWithNextUser_When_ProcessingOfUserFails()
+    {
+        // Arrange
+        var failingUser = User(400);
+        var nextUser = User(400);
+        _lockoutService.Setup(x => x.LockAsync(failingUser, It.IsAny<InactivityPolicy>(), It.IsAny<InactivityDecision>(), Now)).ThrowsAsync(new InvalidOperationException());
+
+        // Act
+        await CreateRule().ProcessAsync([failingUser, nextUser], Now, CancellationToken.None);
+
+        // Assert
+        _lockoutService.Verify(x => x.LockAsync(nextUser, It.IsAny<InactivityPolicy>(), It.IsAny<InactivityDecision>(), Now), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_RecordUnlock_When_UserLockedByModuleIsNoLongerLocked()
+    {
+        // Arrange
+        var user = User(400);
+        _states[user.Id] = new UserInactivityState { UserId = user.Id, LockedDate = Now.AddDays(-3) };
+
+        // Act
+        await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
+
+        // Assert
+        _lockoutService.Verify(x => x.RecordUnlockAsync(user, InactivityLockoutService.SystemInitiator, Now), Times.Once);
+        _lockoutService.Verify(x => x.LockAsync(It.IsAny<ApplicationUser>(), It.IsAny<InactivityPolicy>(), It.IsAny<InactivityDecision>(), It.IsAny<DateTime>()), Times.Never);
+    }
+
+    private InactivityLockoutRule CreateRule()
+    {
+        return new InactivityLockoutRule(_policyResolver.Object, _stateService.Object, _lockoutService.Object, NullLogger<InactivityLockoutRule>.Instance);
+    }
+}

@@ -1,0 +1,38 @@
+<div class="blade-static">
+    <div class="form-group" style="display: flex; gap: 8px;">
+        <div class="form-input" style="flex: 1;">
+            <input placeholder="{{'account-lockout.labels.user-id' | translate}}" ng-model="filter.userId" ng-keyup="$event.which === 13 && filter.criteriaChanged()" />
+        </div>
+        <div class="form-input" style="flex: 1;">
+            <input placeholder="{{'account-lockout.labels.store-id' | translate}}" ng-model="filter.storeId" ng-keyup="$event.which === 13 && filter.criteriaChanged()" />
+        </div>
+        <div class="form-input" style="width: 160px;">
+            <select ng-model="filter.eventType" ng-change="filter.criteriaChanged()"
+                    ng-options="type as ('account-lockout.event-types.' + type | translate) for type in filter.eventTypes">
+                <option value="">{{'account-lockout.labels.all-events' | translate}}</option>
+            </select>
+        </div>
+        <button class="btn" ng-click="filter.criteriaChanged()">{{'account-lockout.labels.apply' | translate}}</button>
+    </div>
+</div>
+<div class="blade-static __bottom" ng-if="pageSettings.itemsPerPageCount < pageSettings.totalItems" ng-include="'pagerTemplate.html'"></div>
+<div class="blade-content __large-wide">
+    <div class="blade-inner">
+        <div class="inner-block" ng-init="setGridOptions({
+                 columnDefs: [
+                    { name: 'eventDate', displayName: 'account-lockout.labels.event-date', cellFilter: 'date:\'medium\'', width: 170, sort: { direction: uiGridConstants.DESC } },
+                    { name: 'eventType', displayName: 'account-lockout.labels.event-type', width: 120 },
+                    { name: 'userId', displayName: 'account-lockout.labels.user-id' },
+                    { name: 'userType', displayName: 'account-lockout.labels.user-type', width: 120 },
+                    { name: 'storeId', displayName: 'account-lockout.labels.store-id', width: 120 },
+                    { name: 'policyDays', displayName: 'account-lockout.labels.policy-days', width: 90 },
+                    { name: 'initiator', displayName: 'account-lockout.labels.initiator', width: 120 },
+                    { name: 'details', displayName: 'account-lockout.labels.details' }
+                 ]})">
+            <div class="table-wrapper" ng-if="blade.currentEntities.length">
+                <div ui-grid="gridOptions" ui-grid-auto-resize ui-grid-save-state ui-grid-resize-columns ui-grid-move-columns ui-grid-height></div>
+            </div>
+            <div class="note" ng-if="!blade.currentEntities.length">{{'account-lockout.labels.no-entries' | translate}}</div>
+        </div>
+    </div>
+</div>

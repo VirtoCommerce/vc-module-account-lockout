@@ -1,0 +1,17 @@
+{
+  "remote": { "name": "account_lockout_admin", "exposed": "./Module" },
+  "contributions": {
+    "menu": [
+      {
+        "id": "account-lockout",
+        "sectionId": "configuration",
+        "title": "Account lockout",
+        "titleKey": "ACCOUNT_LOCKOUT.MENU.TITLE",
+        "icon": "lucide-user-lock",
+        "route": "/account-lockout",
+        "permission": "account-lockout:access",
+        "priority": 100
+      }
+    ]
+  }
+}

@@ -2,45 +2,64 @@
 
 ## Overview
 
-Short overview of what the new module is.
+The module locks accounts that were inactive longer than a policy allows. It warns the user before the lock, sends a notice after it, keeps a journal of its decisions and shows who is locked and who is next.
 
-- What is the new or updated experience?
+- Every user type has its own policy: Administrator, Manager, Customer and any type the installation adds to the platform list of account types. A store can override the policy of a type.
+- Activity is the last sign-in date that the platform keeps (`LastLoginDate`). A token refresh and a request with an API key do not count.
+- The lock is the platform lock (`LockoutEnd` at the maximum date), set through the platform `IUserLockoutService`, which also ends the user's sessions. An administrator unlocks in the user blade; the unlock starts the period again.
+- The lists of locked users and upcoming locks and the journal are in the *Account lockout* menu of both the AngularJS admin and the Admin Shell.
+- The module replaces the inactivity job of the platform (`AutoAccountLockoutJob`) and takes over its settings from `IdentityOptions:Lockout`.
 
-- Does this module replace an existing module/experience? If yes, what is the transition plan?
+Dependencies: Notifications, Store.
 
-- Does this module has dependency on other ? If yes, list/explain the dependencies.
+## Policy
 
-- List the key deployment scenarios - why would people use this module?
+| Setting | Values | Default |
+|---|---|---|
+| Mode | `Off`; `NotifyOnly`: warnings are sent, nothing is locked; `Lock` | `Lock` |
+| Days without sign-in until lock | Positive number | Administrator and Manager 90, other types 365 |
+| Warning days | Days before the lock, comma-separated; `none` or empty for no warnings | `7,1` |
 
-## Functional Requirements
+The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type added later gets its settings after a restart; until then it gets the policy "Other user types". The store mode `Inherit` takes the global policy; otherwise an empty store value takes the global value.
 
-Short description of the new module functional requirements.
+The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock by an administrator. A policy whose warning days are not smaller than the days until lock is not applied: the job passes its users over and writes this to the log.
 
-## Scenarios
+> Installing the module locks, on the first run, every user already past the limit, including users who never signed in and the last administrator. Lower the modes before the first run if that is not wanted. Access of a locked last administrator is returned through the database.
 
-List of scenarios that the new module implements
+### Settings of the old platform job
 
-1. [Scenario 1](/doc/scenario-name1.md)
-1. [Scenario 2](/doc/scenario-name2.md)
-1. [Scenario 3](/doc/scenario-name3.md)
-    1. [Scenario 3.1](/doc/scenario-name31.md)
-    1. [Scenario 3.2](/doc/scenario-name32.md)
-1. [Scenario 4](/doc/scenario-name4.md)
+When `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `true`, `CronAutoAccountsLockoutJob` becomes the default of the job schedule. A value saved in the settings wins. The days until lock come from the module defaults per user type: `LockoutMaximumDaysFromLastLogin` and the limit of locks per run are not taken over.
+
+## Job
+
+`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once.
+
+## Notifications
+
+| Notification | Recipient |
+|---|---|
+| `StaffInactivityWarningEmailNotification`, `StaffInactivityLockedEmailNotification` | A user without a store |
+| `CustomerInactivityWarningEmailNotification`, `CustomerInactivityLockedEmailNotification` | A user of a store; sent with the templates of that store |
+
+Template data: `user_name`, `days_left`, `lock_date`, `store_name`, `store_url`, `contact_email`.
 
 ## Web API
 
-Web API documentation for each module is built out automatically and can be accessed by following the link bellow:
-<https://link-to-swager-api>
+| Endpoint | Content |
+|---|---|
+| `POST api/account-lockout/locked/search` | Users locked for inactivity |
+| `POST api/account-lockout/upcoming/search` | Warned users with their lock date |
+| `POST api/account-lockout/journal/search` | Journal of warnings, locks, unlocks and skipped users |
+| `GET api/account-lockout/users/{userId}/policy` | The policy that applies to a user |
+
+Permissions: `account-lockout:access`, `account-lockout:read`.
 
 ## Database Model
 
-![DB model](./docs/media/diagram-db-model.png)
-
-## Related topics
-
-[Some Article1](some-article1.md)
-
-[Some Article2](some-article2.md)
+| Table | Content |
+|---|---|
+| `UserInactivityState` | A row per user the module has something to record about: day and date of the last warning, lock and unlock by the module, skip reason |
+| `LockoutJournalEntry` | Append-only journal of the module decisions |
 
 ## License
 

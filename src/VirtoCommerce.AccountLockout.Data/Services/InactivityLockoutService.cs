@@ -1,0 +1,213 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
+using VirtoCommerce.AccountLockout.Core;
+using VirtoCommerce.AccountLockout.Core.Events;
+using VirtoCommerce.AccountLockout.Core.Models;
+using VirtoCommerce.AccountLockout.Core.Services;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Events;
+using VirtoCommerce.Platform.Core.Security;
+using VirtoCommerce.Platform.Security;
+
+namespace VirtoCommerce.AccountLockout.Data.Services;
+
+public class InactivityLockoutService(
+    IUserInactivityStateService stateService,
+    ILockoutJournalService journalService,
+    IEventPublisher eventPublisher,
+    IScopedFactory<UserManager<ApplicationUser>> userManagerFactory,
+    IScopedFactory<IUserLockoutService> userLockoutServiceFactory,
+    ILogger<InactivityLockoutService> logger)
+    : IInactivityLockoutService
+{
+    public const string SystemInitiator = "system";
+
+    public virtual async Task<bool> WarnAsync(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (!await stateService.TryMarkWarningAsync(user.Id, decision.PreviousWarningDay, decision.WarningDay, now))
+        {
+            return false;
+        }
+
+        try
+        {
+            await eventPublisher.Publish(new UserInactivityWarnedEvent
+            {
+                User = user,
+                Policy = policy,
+                InactiveSince = decision.InactiveSince,
+                LockDate = decision.LockDate,
+                WarningDay = decision.WarningDay,
+                DaysLeft = decision.DaysLeft,
+            });
+        }
+        catch
+        {
+            await stateService.RevertWarningAsync(user.Id, decision.WarningDay, decision.PreviousWarningDay, decision.PreviousWarningDate);
+            throw;
+        }
+
+        await journalService.AddAsync(CreateEntry(user, policy, decision, LockoutJournalEventType.WarningSent, now,
+            $"Warning {decision.WarningDay} day(s) before the lock on {decision.LockDate:yyyy-MM-dd}; mode {policy.Mode}"));
+
+        return true;
+    }
+
+    public virtual async Task<bool> LockAsync(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (!await stateService.TryMarkLockedAsync(user.Id, now))
+        {
+            return false;
+        }
+
+        ApplicationUser currentUser;
+        IdentityResult result;
+
+        try
+        {
+            currentUser = await FindUserAsync(user.Id);
+
+            if (!IsStillDueForLock(user, currentUser, now))
+            {
+                await stateService.RevertLockAsync(user.Id);
+                return false;
+            }
+
+            using var userLockoutService = userLockoutServiceFactory.Create();
+            result = await userLockoutService.Value.LockAsync(currentUser);
+
+            if (!result.Succeeded && !IsLockedWithLiveSessions(result))
+            {
+                logger.LogWarning("Account lockout: failed to lock user {UserId} for inactivity: {@Errors}", user.Id, result.Errors);
+                await stateService.RevertLockAsync(user.Id);
+                return false;
+            }
+        }
+        catch
+        {
+            await stateService.RevertLockAsync(user.Id);
+            throw;
+        }
+
+        logger.LogInformation("Account lockout: user {UserId} locked for inactivity since {InactiveSince}", user.Id, decision.InactiveSince);
+
+        var details = $"Inactive {policy.DaysUntilLock} day(s)";
+
+        if (!result.Succeeded)
+        {
+            details += "; the sessions of the user could not be terminated";
+        }
+
+        if (string.IsNullOrEmpty(currentUser.Email))
+        {
+            details += "; the user has no e-mail, no notification is sent";
+        }
+
+        await journalService.AddAsync(CreateEntry(currentUser, policy, decision, LockoutJournalEventType.Locked, now, details));
+
+        try
+        {
+            await eventPublisher.Publish(new UserLockedForInactivityEvent
+            {
+                User = currentUser,
+                Policy = policy,
+                InactiveSince = decision.InactiveSince,
+                LockDate = decision.LockDate,
+            });
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Account lockout: user {UserId} is locked, but the lock notice failed", user.Id);
+        }
+
+        return true;
+    }
+
+    public virtual async Task SkipAsync(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, string reason, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (await stateService.TrySetSkipReasonAsync(user.Id, reason))
+        {
+            await journalService.AddAsync(CreateEntry(user, policy, decision, LockoutJournalEventType.Skipped, now, reason));
+        }
+    }
+
+    public virtual async Task RecordUnlockAsync(ApplicationUser user, string initiator, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        if (!await stateService.TryMarkUnlockedAsync(user.Id, now))
+        {
+            return;
+        }
+
+        var entry = CreateEntry(user, LockoutJournalEventType.Unlocked, now, "The inactivity period starts again");
+        entry.Initiator = string.IsNullOrEmpty(initiator) ? SystemInitiator : initiator;
+
+        await journalService.AddAsync(entry);
+
+        await eventPublisher.Publish(new UserInactivityLockReleasedEvent
+        {
+            User = user,
+            Initiator = entry.Initiator,
+        });
+    }
+
+    protected virtual async Task<ApplicationUser> FindUserAsync(string userId)
+    {
+        using var userManager = userManagerFactory.Create();
+
+        return await userManager.Value.FindByIdAsync(userId);
+    }
+
+    protected static bool IsLockedWithLiveSessions(IdentityResult result)
+    {
+        return result.Errors.Any(x => x.Code == CommonErrorDescriber.SessionsNotTerminatedCode);
+    }
+
+    protected virtual bool IsStillDueForLock(ApplicationUser evaluatedUser, ApplicationUser currentUser, DateTime now)
+    {
+        return currentUser != null
+            && currentUser.LockoutEnabled
+            && !InactivityEvaluator.IsLocked(currentUser, now)
+            && currentUser.LastLoginDate == evaluatedUser.LastLoginDate;
+    }
+
+    protected virtual LockoutJournalEntry CreateEntry(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, LockoutJournalEventType eventType, DateTime now, string details)
+    {
+        var entry = CreateEntry(user, eventType, now, details);
+        entry.InactiveSince = decision.InactiveSince;
+        entry.PolicyDays = policy.DaysUntilLock;
+
+        return entry;
+    }
+
+    protected virtual LockoutJournalEntry CreateEntry(ApplicationUser user, LockoutJournalEventType eventType, DateTime now, string details)
+    {
+        var entry = AbstractTypeFactory<LockoutJournalEntry>.TryCreateInstance();
+        entry.UserId = user.Id;
+        entry.StoreId = user.StoreId;
+        entry.UserType = user.UserType;
+        entry.EventType = eventType;
+        entry.Reason = ModuleConstants.Reasons.Inactivity;
+        entry.EventDate = now;
+        entry.Initiator = SystemInitiator;
+        entry.Details = details;
+
+        return entry;
+    }
+}

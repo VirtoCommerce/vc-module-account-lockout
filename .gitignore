@@ -336,4 +336,5 @@ ASALocalRun/
 *.zip
 .nuke
 dist/
+src/VirtoCommerce.AccountLockout.Web/plugins/
 **/Properties/launchSettings.json

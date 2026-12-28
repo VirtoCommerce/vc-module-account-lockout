@@ -1,6 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
-//using VirtoCommerce.Platform.Data.Extensions;
+using VirtoCommerce.AccountLockout.Data.Models;
 using VirtoCommerce.Platform.Data.Infrastructure;
 
 namespace VirtoCommerce.AccountLockout.Data.Repositories;
@@ -21,7 +21,14 @@ public class AccountLockoutDbContext : DbContextBase
     {
         base.OnModelCreating(modelBuilder);
 
-        //modelBuilder.Entity<BazQuxEntity>().ToAuditableEntityTable("BazQux");
+        modelBuilder.Entity<UserInactivityStateEntity>().ToTable("UserInactivityState").HasKey(x => x.UserId);
+        modelBuilder.Entity<UserInactivityStateEntity>().HasIndex(x => x.LockedDate);
+        modelBuilder.Entity<UserInactivityStateEntity>().HasIndex(x => x.WarningDay);
+
+        modelBuilder.Entity<LockoutJournalEntryEntity>().ToTable("LockoutJournalEntry").HasKey(x => x.Id);
+        modelBuilder.Entity<LockoutJournalEntryEntity>().Property(x => x.Id).HasMaxLength(IdLength).ValueGeneratedOnAdd();
+        modelBuilder.Entity<LockoutJournalEntryEntity>().HasIndex(x => new { x.UserId, x.EventDate });
+        modelBuilder.Entity<LockoutJournalEntryEntity>().HasIndex(x => x.EventDate);
 
         switch (Database.ProviderName)
         {

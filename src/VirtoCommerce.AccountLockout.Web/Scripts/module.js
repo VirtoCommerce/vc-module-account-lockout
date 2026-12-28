@@ -1,4 +1,3 @@
-// Call this to register your module to main application
 var moduleName = 'VirtoCommerce.AccountLockout';
 
 if (AppDependencies !== undefined) {
@@ -16,9 +15,10 @@ angular.module(moduleName, [])
                         'platformWebApp.bladeNavigationService',
                         function (bladeNavigationService) {
                             var newBlade = {
-                                id: 'blade1',
-                                controller: 'VirtoCommerce.AccountLockout.helloWorldController',
-                                template: 'Modules/$(VirtoCommerce.AccountLockout)/Scripts/blades/hello-world.html',
+                                id: 'accountLockoutLocked',
+                                mode: 'locked',
+                                controller: 'VirtoCommerce.AccountLockout.inactiveUsersListController',
+                                template: 'Modules/$(VirtoCommerce.AccountLockout)/Scripts/blades/inactive-users-list.html',
                                 isClosingDisabled: true,
                             };
                             bladeNavigationService.showBlade(newBlade);
@@ -29,11 +29,10 @@ angular.module(moduleName, [])
     ])
     .run(['platformWebApp.mainMenuService', '$state',
         function (mainMenuService, $state) {
-            //Register module in main menu
             var menuItem = {
                 path: 'browse/account-lockout',
-                icon: 'fa fa-cube',
-                title: 'Account Lockout',
+                icon: 'fas fa-user-lock',
+                title: 'account-lockout.main-menu-title',
                 priority: 100,
                 action: function () { $state.go('workspace.AccountLockoutState'); },
                 permission: 'account-lockout:access',

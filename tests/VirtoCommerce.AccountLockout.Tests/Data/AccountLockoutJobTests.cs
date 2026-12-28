@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using VirtoCommerce.AccountLockout.Core.Events;
+using VirtoCommerce.AccountLockout.Core.Models;
+using VirtoCommerce.AccountLockout.Data.Jobs;
+using VirtoCommerce.AccountLockout.Data.Services;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Events;
+using VirtoCommerce.Platform.Core.Jobs;
+using VirtoCommerce.Platform.Core.Security;
+using VirtoCommerce.Platform.Core.Security.Search;
+using VirtoCommerce.Platform.Core.Settings;
+using Xunit;
+using static VirtoCommerce.AccountLockout.Tests.TestData;
+
+namespace VirtoCommerce.AccountLockout.Tests.Data;
+
+[Trait("Category", "Unit")]
+public class AccountLockoutJobTests : DatabaseTestsBase
+{
+    private readonly Mock<IEventPublisher> _eventPublisher = new();
+    private readonly Mock<IUserLockoutService> _userLockoutService = new();
+    private readonly Mock<UserManager<ApplicationUser>> _userManager = new(Mock.Of<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
+    private readonly List<ApplicationUser> _users = [];
+
+    public AccountLockoutJobTests()
+    {
+        _userManager.Setup(x => x.FindByIdAsync(It.IsAny<string>())).ReturnsAsync((string id) => _users.Single(x => x.Id == id));
+        _userLockoutService
+            .Setup(x => x.LockAsync(It.IsAny<ApplicationUser>()))
+            .Callback((ApplicationUser user) => user.LockoutEnd = DateTimeOffset.MaxValue)
+            .ReturnsAsync(IdentityResult.Success);
+    }
+
+    [Fact]
+    public async Task Execute_Should_WarnAndLockOnce_When_JobRunsTwice()
+    {
+        // Arrange
+        var overdueUser = AddUser(400);
+        var warnedUser = AddUser(360);
+        var activeUser = AddUser(10);
+        var job = CreateJob();
+
+        // Act
+        await job.Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+        await job.Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+
+        // Assert
+        _userLockoutService.Verify(x => x.LockAsync(overdueUser), Times.Once);
+        _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityWarnedEvent>(e => e.User == warnedUser && e.WarningDay == 7), default), Times.Once);
+        _eventPublisher.Verify(x => x.Publish(It.Is<UserLockedForInactivityEvent>(e => e.User == overdueUser), default), Times.Once);
+
+        var journal = await new LockoutJournalSearchService(CreateRepository).SearchAsync(new LockoutJournalSearchCriteria { Take = 10 });
+        Assert.Equal(2, journal.TotalCount);
+        Assert.Contains(journal.Results, x => x.UserId == overdueUser.Id && x.EventType == LockoutJournalEventType.Locked);
+        Assert.Contains(journal.Results, x => x.UserId == warnedUser.Id && x.EventType == LockoutJournalEventType.WarningSent);
+        Assert.DoesNotContain(journal.Results, x => x.UserId == activeUser.Id);
+    }
+
+    private ApplicationUser AddUser(int daysSinceSignIn)
+    {
+        var user = User(daysSinceSignIn);
+        _users.Add(user);
+
+        return user;
+    }
+
+    private AccountLockoutJob CreateJob()
+    {
+        var userSearchService = new Mock<IUserSearchService>();
+        userSearchService
+            .Setup(x => x.SearchUsersAsync(It.IsAny<UserSearchCriteria>()))
+            .ReturnsAsync((UserSearchCriteria criteria) => new UserSearchResult
+            {
+                TotalCount = _users.Count,
+                Results = _users.OrderBy(x => x.Id).Skip(criteria.Skip).Take(criteria.Take).ToList(),
+            });
+
+        var stateService = new UserInactivityStateService(CreateRepository);
+        var lockoutService = new InactivityLockoutService(
+            stateService,
+            new LockoutJournalService(CreateRepository),
+            _eventPublisher.Object,
+            ScopedFactory.Of(_userManager.Object),
+            ScopedFactory.Of(_userLockoutService.Object),
+            NullLogger<InactivityLockoutService>.Instance);
+        var rule = new InactivityLockoutRule(CreatePolicyResolver(), stateService, lockoutService, NullLogger<InactivityLockoutRule>.Instance);
+
+        return new AccountLockoutJob(userSearchService.Object, [rule], new TestTimeProvider(Now), NullLogger<AccountLockoutJob>.Instance);
+    }
+
+    private static InactivityPolicyResolver CreatePolicyResolver()
+    {
+        var policySettings = new InactivityPolicySettings();
+        policySettings.Initialize(["Administrator", "Manager", "Customer"]);
+
+        var descriptors = policySettings.GlobalSettings.Concat(policySettings.StoreSettings).ToDictionary(x => x.Name);
+        var settingsManager = new Mock<ISettingsManager>();
+        settingsManager
+            .Setup(x => x.GetObjectSettingsAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync((IEnumerable<string> names, string objectType, string objectId) => names
+                .Select(name => new ObjectSettingEntry(descriptors[name]) { ObjectType = objectType, ObjectId = objectId })
+                .ToList());
+
+        return new InactivityPolicyResolver(settingsManager.Object, policySettings);
+    }
+}

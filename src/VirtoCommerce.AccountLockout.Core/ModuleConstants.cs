@@ -10,49 +10,87 @@ public static class ModuleConstants
         public static class Permissions
         {
             public const string Access = "account-lockout:access";
-            public const string Create = "account-lockout:create";
             public const string Read = "account-lockout:read";
-            public const string Update = "account-lockout:update";
-            public const string Delete = "account-lockout:delete";
 
             public static string[] AllPermissions { get; } =
             [
                 Access,
-                Create,
                 Read,
-                Update,
-                Delete,
             ];
         }
+    }
+
+    public static class Reasons
+    {
+        public const string Inactivity = "Inactivity";
+    }
+
+    public static class SkipReasons
+    {
+        public const string LockoutDisabled = "LockoutDisabled";
     }
 
     public static class Settings
     {
         public static class General
         {
-            public static SettingDescriptor AccountLockoutEnabled { get; } = new()
+            public const string GroupName = "Account Lockout|General";
+
+            public const string DefaultJobCron = "0 0 * * *";
+
+            public static SettingDescriptor JobEnabled { get; } = new()
             {
-                Name = "AccountLockout.Enabled",
-                GroupName = "Account Lockout|General",
+                Name = "AccountLockout.JobEnabled",
+                GroupName = GroupName,
                 ValueType = SettingValueType.Boolean,
-                DefaultValue = false,
+                DefaultValue = true,
+            };
+
+            public static SettingDescriptor JobCron { get; } = new()
+            {
+                Name = "AccountLockout.JobCron",
+                GroupName = GroupName,
+                ValueType = SettingValueType.Cron,
+                DefaultValue = DefaultJobCron,
             };
 
             public static IEnumerable<SettingDescriptor> AllGeneralSettings
             {
                 get
                 {
-                    yield return AccountLockoutEnabled;
+                    yield return JobEnabled;
+                    yield return JobCron;
                 }
             }
         }
 
-        public static IEnumerable<SettingDescriptor> AllSettings
+        public static class Inactivity
         {
-            get
-            {
-                return General.AllGeneralSettings;
-            }
+            public const string GroupName = "Account Lockout|Inactivity";
+
+            public const string Prefix = "AccountLockout.Inactivity";
+
+            public const string DefaultPolicyName = "DefaultPolicy";
+
+            public const string NoWarnings = "none";
+
+            public const string DefaultWarningDays = "7,1";
+
+            public const int DefaultDaysUntilLock = 365;
+
+            public const int StaffDaysUntilLock = 90;
+
+            public static string ModeName(string userType) => $"{Prefix}.{userType}.Mode";
+
+            public static string DaysUntilLockName(string userType) => $"{Prefix}.{userType}.DaysUntilLock";
+
+            public static string WarningDaysName(string userType) => $"{Prefix}.{userType}.WarningDays";
+
+            public static string StoreModeName(string userType) => $"{Prefix}.Store.{userType}.Mode";
+
+            public static string StoreDaysUntilLockName(string userType) => $"{Prefix}.Store.{userType}.DaysUntilLock";
+
+            public static string StoreWarningDaysName(string userType) => $"{Prefix}.Store.{userType}.WarningDays";
         }
     }
 }
