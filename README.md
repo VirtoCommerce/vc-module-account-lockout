@@ -20,7 +20,7 @@ Dependencies: Notifications, Store.
 | Days without sign-in until lock | Positive number | Administrator and Manager 90, Customer and "Other user types" 365 |
 | Warning days | Days before the lock, comma-separated; `none` for no warnings | `7,1` |
 
-The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; an empty value of such a type also takes the value of "Other user types". Its settings appear after a restart. The store mode `Inherit` takes the global policy; otherwise an empty store value takes the global value.
+The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; its settings appear after a restart. An empty global value of days or warning days of any type takes the value of "Other user types". The store mode `Inherit` takes the global policy; otherwise an empty store value takes the global value.
 
 The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock by an administrator. A policy whose warning days are not smaller than the days until lock is not applied: the job passes its users over and writes this to the log.
 
@@ -36,7 +36,7 @@ When `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `true`, `CronAut
 
 ## Upcoming locks
 
-The list shows every user who reaches the end of the period within the chosen days (30 when no filter is set), whether or not a warning was sent: also users without an e-mail and users whose policy has no warnings. The mode column tells who is locked (`Lock`) and who is only warned (`NotifyOnly`). Users whose policy is `Off` or not valid, and users with lockout disabled, are not listed.
+The list shows every user whose period ends between now and the chosen number of days ahead (30 when no filter is set), whether or not a warning was sent: also users without an e-mail and users whose policy has no warnings. The mode column tells who is locked (`Lock`) and who is only warned (`NotifyOnly`). Users whose policy is `Off` or not valid, users with lockout disabled and users whose lock date has passed are not listed: the job locks such a user at its next run in the mode `Lock`, and in the mode `NotifyOnly` the user stays unlocked.
 
 ## Notifications
 
@@ -52,7 +52,7 @@ Template data: `user_name`, `days_left`, `lock_date`, `store_name`, `store_url`,
 | Endpoint | Content |
 |---|---|
 | `POST api/account-lockout/locked/search` | Users locked for inactivity |
-| `POST api/account-lockout/upcoming/search` | Users whose period ends within `lockWithinDays` (30 by default), with the lock date and the mode |
+| `POST api/account-lockout/upcoming/search` | Users whose period ends between now and `lockWithinDays` days ahead (30 by default), with the lock date and the mode |
 | `POST api/account-lockout/journal/search` | Journal of warnings, locks, unlocks and skipped users |
 | `GET api/account-lockout/users/{userId}/policy` | The policy that applies to a user |
 

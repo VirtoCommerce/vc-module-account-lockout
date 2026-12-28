@@ -148,6 +148,21 @@ public class UserInactivityStateServiceTests : DatabaseTestsBase
     }
 
     [Fact]
+    public async Task GetUserIdsUnlockedSinceAsync_Should_ReturnOnlyUsersUnlockedSinceDate_When_OthersWereUnlockedEarlierOrNever()
+    {
+        // Arrange
+        await CreateService().MarkUnlockedAsync("recent", Now.AddDays(-5));
+        await CreateService().MarkUnlockedAsync("earlier", Now.AddDays(-20));
+        await CreateService().TryMarkWarningAsync("never", null, 7, Now);
+
+        // Act
+        var userIds = await CreateService().GetUserIdsUnlockedSinceAsync(Now.AddDays(-10));
+
+        // Assert
+        Assert.Equal("recent", Assert.Single(userIds));
+    }
+
+    [Fact]
     public async Task MarkUnlockedAsync_Should_ClearLockAndWarning_When_ModuleLockedUser()
     {
         // Arrange

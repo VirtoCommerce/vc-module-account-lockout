@@ -9,6 +9,8 @@ public interface IUserInactivityStateService
 {
     Task<IDictionary<string, UserInactivityState>> GetByUserIdsAsync(IEnumerable<string> userIds);
 
+    Task<IList<string>> GetUserIdsUnlockedSinceAsync(DateTime date);
+
     Task<bool> TryMarkWarningAsync(string userId, int? expectedWarningDay, int warningDay, DateTime date);
 
     Task RevertWarningAsync(string userId, int warningDay, int? previousWarningDay, DateTime? previousWarningDate);

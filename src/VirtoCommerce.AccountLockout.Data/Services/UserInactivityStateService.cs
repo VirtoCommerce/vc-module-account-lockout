@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Core.Services;
 using VirtoCommerce.AccountLockout.Data.Repositories;
@@ -21,6 +22,16 @@ public class UserInactivityStateService(Func<IAccountLockoutRepository> reposito
         var entities = await repository.GetStatesByUserIdsAsync(ids);
 
         return entities.ToDictionary(x => x.UserId, x => x.ToModel(AbstractTypeFactory<UserInactivityState>.TryCreateInstance()));
+    }
+
+    public virtual async Task<IList<string>> GetUserIdsUnlockedSinceAsync(DateTime date)
+    {
+        using var repository = repositoryFactory();
+
+        return await repository.UserInactivityStates
+            .Where(x => x.UnlockedDate >= date)
+            .Select(x => x.UserId)
+            .ToListAsync();
     }
 
     public virtual async Task<bool> TryMarkWarningAsync(string userId, int? expectedWarningDay, int warningDay, DateTime date)

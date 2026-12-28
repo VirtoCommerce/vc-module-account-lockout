@@ -101,6 +101,36 @@ public sealed class UpcomingLockSearchServiceTests : DatabaseTestsBase
     }
 
     [Fact]
+    public async Task SearchAsync_Should_SkipUser_When_LockDateHasPassed()
+    {
+        // Arrange
+        SetupPolicy(StoreId, Policy(InactivityLockoutMode.NotifyOnly));
+        await AddUserAsync("passed", 95);
+        await AddUserAsync("notified", 400, x => x.StoreId = StoreId);
+        await AddUserAsync("within", 85);
+
+        // Act
+        var result = await SearchAsync(withinDays: 14);
+
+        // Assert
+        Assert.Equal("within", Assert.Single(result.Results).UserName);
+    }
+
+    [Fact]
+    public async Task SearchAsync_Should_ReturnUser_When_UnlockStartedPeriodAgainLongAfterSignIn()
+    {
+        // Arrange
+        var user = await AddUserAsync("unlocked", 400);
+        await new UserInactivityStateService(CreateRepository).MarkUnlockedAsync(user.Id, Now.AddDays(-85));
+
+        // Act
+        var result = await SearchAsync(withinDays: 14);
+
+        // Assert
+        Assert.Equal(Now.AddDays(5), Assert.Single(result.Results).ExpectedLockDate);
+    }
+
+    [Fact]
     public async Task SearchAsync_Should_CountPeriodFromCreation_When_UserNeverSignedIn()
     {
         // Arrange
