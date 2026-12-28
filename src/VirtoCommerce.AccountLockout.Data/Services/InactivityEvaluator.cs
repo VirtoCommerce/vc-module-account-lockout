@@ -21,7 +21,7 @@ public static class InactivityEvaluator
 
         if (state?.LockedDate != null)
         {
-            decision.Action = InactivityAction.RecordUnlock;
+            decision.Action = InactivityAction.ReconcileLock;
             return decision;
         }
 

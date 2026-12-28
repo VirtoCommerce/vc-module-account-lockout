@@ -75,7 +75,7 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
-    public async Task LockAsync_Should_LockThroughLockoutServiceAndWriteJournal()
+    public async Task LockAsync_Should_LockThroughLockoutServiceAndWriteJournal_When_UserIsStillInactive()
     {
         // Arrange
         var user = User(400);
@@ -194,36 +194,54 @@ public class InactivityLockoutServiceTests
         // Assert
         _stateService.Verify(x => x.MarkUnlockedAsync(user.Id, Now), Times.Once);
         _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Unlocked && e.Initiator == "admin")), Times.Once);
-        _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityLockReleasedEvent>(e => e.Initiator == "admin"), default), Times.Once);
+        _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityPeriodRestartedEvent>(e => e.Initiator == "admin"), default), Times.Once);
     }
 
     [Fact]
-    public async Task RecordMissedUnlockAsync_Should_WriteJournalBySystem_When_ModuleLockedUser()
+    public async Task ReconcileLockAsync_Should_RecordUnlockBySystem_When_LockIsJournalled()
     {
         // Arrange
         var user = User(400);
+        _journalService.Setup(x => x.IsLockRecordedAsync(user.Id, Now.AddDays(-1))).ReturnsAsync(true);
         _stateService.Setup(x => x.TryMarkUnlockedAsync(user.Id, Now)).ReturnsAsync(true);
 
         // Act
-        await CreateService().RecordMissedUnlockAsync(user, Now);
+        await CreateService().ReconcileLockAsync(user, Now.AddDays(-1), Now);
 
         // Assert
         _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Unlocked && e.Initiator == InactivityLockoutService.SystemInitiator)), Times.Once);
     }
 
     [Fact]
-    public async Task RecordMissedUnlockAsync_Should_DoNothing_When_UnlockIsAlreadyRecorded()
+    public async Task ReconcileLockAsync_Should_DoNothing_When_UnlockIsAlreadyRecorded()
     {
         // Arrange
         var user = User(400);
+        _journalService.Setup(x => x.IsLockRecordedAsync(user.Id, Now.AddDays(-1))).ReturnsAsync(true);
         _stateService.Setup(x => x.TryMarkUnlockedAsync(user.Id, Now)).ReturnsAsync(false);
 
         // Act
-        await CreateService().RecordMissedUnlockAsync(user, Now);
+        await CreateService().ReconcileLockAsync(user, Now.AddDays(-1), Now);
 
         // Assert
-        _journalService.VerifyNoOtherCalls();
+        _journalService.Verify(x => x.AddAsync(It.IsAny<LockoutJournalEntry>()), Times.Never);
         _eventPublisher.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ReconcileLockAsync_Should_RevertMarkAndWriteNoJournal_When_LockWasInterrupted()
+    {
+        // Arrange
+        var user = User(400);
+        _journalService.Setup(x => x.IsLockRecordedAsync(user.Id, Now.AddDays(-1))).ReturnsAsync(false);
+
+        // Act
+        await CreateService().ReconcileLockAsync(user, Now.AddDays(-1), Now);
+
+        // Assert
+        _stateService.Verify(x => x.RevertLockAsync(user.Id), Times.Once);
+        _stateService.Verify(x => x.TryMarkUnlockedAsync(It.IsAny<string>(), It.IsAny<DateTime>()), Times.Never);
+        _journalService.Verify(x => x.AddAsync(It.IsAny<LockoutJournalEntry>()), Times.Never);
     }
 
     private ApplicationUser SetupCurrentUser(ApplicationUser user)

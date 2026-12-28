@@ -3,7 +3,7 @@ using VirtoCommerce.Platform.Core.Security;
 
 namespace VirtoCommerce.AccountLockout.Core.Events;
 
-public class UserInactivityLockReleasedEvent : DomainEvent
+public class UserInactivityPeriodRestartedEvent : DomainEvent
 {
     public ApplicationUser User { get; set; }
 

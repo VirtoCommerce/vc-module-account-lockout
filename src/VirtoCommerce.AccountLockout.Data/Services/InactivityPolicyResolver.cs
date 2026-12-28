@@ -16,61 +16,66 @@ public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactiv
 {
     public virtual async Task<InactivityPolicy> ResolveAsync(string userType, string storeId)
     {
-        var settingsKey = policySettings.HasUserType(userType) ? userType : Inactivity.DefaultPolicyName;
+        var policyName = policySettings.HasUserType(userType) ? userType : Inactivity.DefaultPolicyName;
+        var values = await GetGlobalValuesAsync(policyName);
+        var inheritsDefaultPolicy = policyName != Inactivity.DefaultPolicyName && values.InheritsMode;
 
-        var policy = new InactivityPolicy
+        if (inheritsDefaultPolicy)
         {
-            UserType = userType,
-            Source = settingsKey == Inactivity.DefaultPolicyName ? InactivityPolicySource.Default : InactivityPolicySource.UserType,
-        };
+            values = await GetGlobalValuesAsync(Inactivity.DefaultPolicyName);
+        }
+        else if (values.HasEmptyValue)
+        {
+            values = values.FillFrom(await GetGlobalValuesAsync(Inactivity.DefaultPolicyName));
+        }
 
-        var global = await GetValuesAsync([Inactivity.ModeName(settingsKey), Inactivity.DaysUntilLockName(settingsKey), Inactivity.WarningDaysName(settingsKey)]);
-
-        var modeValue = global[0];
-        var daysValue = global[1];
-        var warningDaysValue = global[2];
+        var policy = AbstractTypeFactory<InactivityPolicy>.TryCreateInstance();
+        policy.UserType = userType;
+        policy.Source = inheritsDefaultPolicy || policyName == Inactivity.DefaultPolicyName ? InactivityPolicySource.Default : InactivityPolicySource.UserType;
 
         if (!string.IsNullOrEmpty(storeId))
         {
-            var store = await GetValuesAsync([Inactivity.StoreModeName(settingsKey), Inactivity.StoreDaysUntilLockName(settingsKey), Inactivity.StoreWarningDaysName(settingsKey)], nameof(Store), storeId);
-            var storeMode = store[0]?.ToString();
+            var storeValues = await GetStoreValuesAsync(policyName, storeId);
 
-            if (!string.IsNullOrEmpty(storeMode) && !storeMode.EqualsIgnoreCase(InactivityPolicySettings.InheritMode))
+            if (storeValues.InheritsMode && inheritsDefaultPolicy)
+            {
+                storeValues = await GetStoreValuesAsync(Inactivity.DefaultPolicyName, storeId);
+            }
+
+            if (!storeValues.InheritsMode)
             {
                 policy.Source = InactivityPolicySource.Store;
                 policy.StoreId = storeId;
-                modeValue = storeMode;
-                daysValue = IsEmpty(store[1]) ? daysValue : store[1];
-                warningDaysValue = IsEmpty(store[2]) ? warningDaysValue : store[2];
+                values = storeValues.FillFrom(values);
             }
         }
 
-        Apply(policy, modeValue, daysValue, warningDaysValue);
+        ApplyValues(policy, values);
 
         return policy;
     }
 
-    protected virtual void Apply(InactivityPolicy policy, object modeValue, object daysValue, object warningDaysValue)
+    protected virtual void ApplyValues(InactivityPolicy policy, PolicyValues values)
     {
-        if (!Enum.TryParse<InactivityLockoutMode>(modeValue?.ToString(), ignoreCase: true, out var mode))
+        if (!Enum.TryParse<InactivityLockoutMode>(values.Mode?.ToString(), ignoreCase: true, out var mode))
         {
-            policy.ValidationError = $"Unknown mode '{modeValue}'";
+            policy.ValidationError = $"Unknown mode '{values.Mode}'";
             return;
         }
 
         policy.Mode = mode;
 
-        if (!TryConvertToInt(daysValue, out var days))
+        if (!TryConvertToInt(values.DaysUntilLock, out var days))
         {
-            policy.ValidationError = $"Days until lock '{daysValue}' is not a number";
+            policy.ValidationError = $"Days until lock '{values.DaysUntilLock}' is not a number";
             return;
         }
 
         policy.DaysUntilLock = days;
 
-        if (!InactivityPolicy.TryParseWarningDays(warningDaysValue?.ToString(), out var warningDays))
+        if (!InactivityPolicy.TryParseWarningDays(values.WarningDays?.ToString(), out var warningDays))
         {
-            policy.ValidationError = $"Warning days '{warningDaysValue}' is not a list of numbers";
+            policy.ValidationError = $"Warning days '{values.WarningDays}' is not a list of numbers";
             return;
         }
 
@@ -78,14 +83,25 @@ public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactiv
         policy.Validate();
     }
 
-    protected virtual async Task<IList<object>> GetValuesAsync(IList<string> names, string objectType = null, string objectId = null)
+    protected virtual Task<PolicyValues> GetGlobalValuesAsync(string policyName)
     {
-        var entries = (await settingsManager.GetObjectSettingsAsync(names, objectType, objectId))
-            .ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
+        return GetValuesAsync(Inactivity.ModeName(policyName), Inactivity.DaysUntilLockName(policyName), Inactivity.WarningDaysName(policyName));
+    }
 
-        return names
-            .Select(name => entries.TryGetValue(name, out var entry) ? entry.Value ?? entry.DefaultValue : null)
-            .ToList();
+    protected virtual Task<PolicyValues> GetStoreValuesAsync(string policyName, string storeId)
+    {
+        return GetValuesAsync(Inactivity.StoreModeName(policyName), Inactivity.StoreDaysUntilLockName(policyName), Inactivity.StoreWarningDaysName(policyName), nameof(Store), storeId);
+    }
+
+    protected virtual async Task<PolicyValues> GetValuesAsync(string modeName, string daysUntilLockName, string warningDaysName, string objectType = null, string objectId = null)
+    {
+        var values = (await settingsManager.GetObjectSettingsAsync([modeName, daysUntilLockName, warningDaysName], objectType, objectId))
+            .ToDictionary(x => x.Name, x => x.Value ?? x.DefaultValue, StringComparer.OrdinalIgnoreCase);
+
+        return new PolicyValues(
+            values.GetValueOrDefault(modeName),
+            values.GetValueOrDefault(daysUntilLockName),
+            values.GetValueOrDefault(warningDaysName));
     }
 
     private static bool IsEmpty(object value)
@@ -111,6 +127,21 @@ public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactiv
             default:
                 result = 0;
                 return false;
+        }
+    }
+
+    protected sealed record PolicyValues(object Mode, object DaysUntilLock, object WarningDays)
+    {
+        public bool InheritsMode => IsEmpty(Mode) || Mode.ToString().EqualsIgnoreCase(InactivityPolicySettings.InheritMode);
+
+        public bool HasEmptyValue => IsEmpty(DaysUntilLock) || IsEmpty(WarningDays);
+
+        public PolicyValues FillFrom(PolicyValues fallback)
+        {
+            return new PolicyValues(
+                Mode,
+                IsEmpty(DaysUntilLock) ? fallback.DaysUntilLock : DaysUntilLock,
+                IsEmpty(WarningDays) ? fallback.WarningDays : WarningDays);
         }
     }
 }

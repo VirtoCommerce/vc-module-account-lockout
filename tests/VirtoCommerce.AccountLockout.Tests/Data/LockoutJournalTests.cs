@@ -41,7 +41,7 @@ public class LockoutJournalTests : DatabaseTestsBase
     }
 
     [Fact]
-    public async Task SearchAsync_Should_FilterByEventTypeAndPage()
+    public async Task SearchAsync_Should_ReturnPageOfEventType_When_EventTypeAndPagingAreSet()
     {
         // Arrange
         await AddAsync("user-1", LockoutJournalEventType.Locked, 3);
@@ -69,6 +69,23 @@ public class LockoutJournalTests : DatabaseTestsBase
         // Assert
         var saved = Assert.Single((await CreateSearchService().SearchAsync(new LockoutJournalSearchCriteria { Take = 1 })).Results);
         Assert.Equal(1024, saved.Details.Length);
+    }
+
+    [Theory]
+    [InlineData(LockoutJournalEventType.Locked, 1, true)]
+    [InlineData(LockoutJournalEventType.Locked, 2, false)]
+    [InlineData(LockoutJournalEventType.WarningSent, 1, false)]
+    public async Task IsLockRecordedAsync_Should_IgnoreOlderLocksAndOtherEvents_When_DateIsSet(LockoutJournalEventType eventType, int daysAgo, bool expected)
+    {
+        // Arrange
+        await AddAsync("user-1", eventType, daysAgo);
+        await AddAsync("user-2", LockoutJournalEventType.Locked, 0);
+
+        // Act
+        var result = await new LockoutJournalService(CreateRepository).IsLockRecordedAsync("user-1", Now.AddDays(-1));
+
+        // Assert
+        Assert.Equal(expected, result);
     }
 
     private Task AddAsync(string userId, LockoutJournalEventType eventType, int daysAgo)

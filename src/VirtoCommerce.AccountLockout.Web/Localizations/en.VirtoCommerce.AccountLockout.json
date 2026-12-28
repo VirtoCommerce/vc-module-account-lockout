@@ -8,7 +8,7 @@
       },
       "upcoming": {
         "title": "Upcoming locks",
-        "subtitle": "Warned users and the date of their lock"
+        "subtitle": "Users close to the end of their inactivity period, warned or not"
       },
       "journal": {
         "title": "Lockout journal",
@@ -29,6 +29,7 @@
       "lock-date": "Lock date",
       "locked-date": "Locked on",
       "within-days": "Within days",
+      "mode": "Mode",
       "apply": "Apply",
       "no-users": "No users",
       "no-entries": "No entries",
@@ -72,7 +73,7 @@
           },
           "WarningDays": {
             "title": "Administrator: warning days",
-            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\" or empty: no warnings"
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
           }
         },
         "Manager": {
@@ -86,7 +87,7 @@
           },
           "WarningDays": {
             "title": "Manager: warning days",
-            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\" or empty: no warnings"
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
           }
         },
         "Customer": {
@@ -100,7 +101,7 @@
           },
           "WarningDays": {
             "title": "Customer: warning days",
-            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\" or empty: no warnings"
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
           }
         },
         "DefaultPolicy": {
@@ -114,7 +115,7 @@
           },
           "WarningDays": {
             "title": "Other user types: warning days",
-            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\" or empty: no warnings"
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
           }
         },
         "Store": {

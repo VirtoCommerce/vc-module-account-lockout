@@ -1,38 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.Security;
-using VirtoCommerce.Platform.Core.Security.Search;
 
 namespace VirtoCommerce.AccountLockout.Data.Services;
 
-public abstract class InactiveUserSearchServiceBase(IUserSearchService userSearchService)
+public abstract class InactiveUserSearchServiceBase
 {
-    private const int ChunkSize = 500;
-
-    protected virtual async Task<IList<ApplicationUser>> GetMatchingUsersAsync(IList<string> userIds, InactiveUserSearchCriteria criteria)
-    {
-        var result = new List<ApplicationUser>();
-
-        foreach (var chunk in userIds.Chunk(ChunkSize))
-        {
-            var userCriteria = new UserSearchCriteria
-            {
-                ObjectIds = chunk,
-                StoreId = criteria.StoreId,
-                UserType = criteria.UserType,
-                Take = chunk.Length,
-            };
-
-            var users = await userSearchService.SearchUsersAsync(userCriteria);
-            result.AddRange(users.Results);
-        }
-
-        return result;
-    }
+    protected const int ChunkSize = 500;
 
     protected static InactiveUser ToInactiveUser(ApplicationUser user, UserInactivityState state)
     {

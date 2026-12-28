@@ -2,55 +2,129 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Core.Services;
-using VirtoCommerce.AccountLockout.Data.Repositories;
-using VirtoCommerce.Platform.Core.Security.Search;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Security;
 
 namespace VirtoCommerce.AccountLockout.Data.Services;
 
 public class UpcomingLockSearchService(
-    Func<IAccountLockoutRepository> repositoryFactory,
-    IUserSearchService userSearchService,
+    IScopedFactory<UserManager<ApplicationUser>> userManagerFactory,
+    IUserInactivityStateService stateService,
     IInactivityPolicyResolver policyResolver,
     TimeProvider timeProvider)
-    : InactiveUserSearchServiceBase(userSearchService), IUpcomingLockSearchService
+    : InactiveUserSearchServiceBase, IUpcomingLockSearchService
 {
+    public const int DefaultLockWithinDays = 30;
+    public const int MaxLockWithinDays = 3650;
+
     public virtual async Task<InactiveUserSearchResult> SearchAsync(InactiveUserSearchCriteria criteria)
     {
         ArgumentNullException.ThrowIfNull(criteria);
 
-        using var repository = repositoryFactory();
-        var states = (await repository.UserInactivityStates.AsNoTracking()
-                .Where(x => x.WarningDay != null && x.LockedDate == null)
-                .ToListAsync())
-            .ToDictionary(x => x.UserId, x => x.ToModel(new UserInactivityState()));
-
-        var users = await GetMatchingUsersAsync(states.Keys.ToList(), criteria);
-
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var rows = new List<InactiveUser>();
+        var lockBefore = now.AddDays(Math.Clamp(criteria.LockWithinDays ?? DefaultLockWithinDays, 0, MaxLockWithinDays));
 
-        foreach (var user in users.Where(x => !InactivityEvaluator.IsLocked(x, now)))
+        using var userManager = userManagerFactory.Create();
+        var query = BuildQuery(userManager.Value.Users, criteria, now);
+
+        var upcomingLocks = new List<InactiveUser>();
+        var storesByUserType = (await query.Select(x => new { x.UserType, x.StoreId }).Distinct().ToListAsync())
+            .ToLookup(x => x.UserType, x => x.StoreId ?? string.Empty);
+
+        foreach (var stores in storesByUserType)
         {
-            var policy = await policyResolver.ResolveAsync(user.UserType, user.StoreId);
+            var policies = await GetActivePoliciesAsync(stores.Key, stores);
 
-            if (!policy.IsActive)
+            if (policies.Count == 0)
             {
                 continue;
             }
 
-            var row = ToInactiveUser(user, states[user.Id]);
-            row.Mode = policy.Mode;
-            row.ExpectedLockDate = row.InactiveSince.AddDays(policy.DaysUntilLock);
+            var shortestPeriod = policies.Values.Min(x => x.DaysUntilLock);
+            var users = await GetInactiveUsersAsync(query, stores.Key, lockBefore.AddDays(-shortestPeriod));
 
-            if (criteria.LockWithinDays == null || row.ExpectedLockDate <= now.AddDays(criteria.LockWithinDays.Value))
+            upcomingLocks.AddRange(await GetUpcomingLocksAsync(users, policies, lockBefore));
+        }
+
+        return ToPage(upcomingLocks.OrderBy(x => x.ExpectedLockDate).ThenBy(x => x.UserName), criteria);
+    }
+
+    protected virtual async Task<IDictionary<string, InactivityPolicy>> GetActivePoliciesAsync(string userType, IEnumerable<string> storeIds)
+    {
+        var result = new Dictionary<string, InactivityPolicy>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var storeId in storeIds)
+        {
+            var policy = await policyResolver.ResolveAsync(userType, storeId);
+
+            if (policy.IsActive)
             {
-                rows.Add(row);
+                result[storeId] = policy;
             }
         }
 
-        return ToPage(rows.OrderBy(x => x.ExpectedLockDate).ThenBy(x => x.UserName), criteria);
+        return result;
+    }
+
+    protected virtual IQueryable<ApplicationUser> BuildQuery(IQueryable<ApplicationUser> users, InactiveUserSearchCriteria criteria, DateTime now)
+    {
+        var currentTime = new DateTimeOffset(now, TimeSpan.Zero);
+        var query = users.AsNoTracking().Where(x => x.LockoutEnabled && (x.LockoutEnd == null || x.LockoutEnd <= currentTime));
+
+        if (!string.IsNullOrEmpty(criteria.StoreId))
+        {
+            query = query.Where(x => x.StoreId == criteria.StoreId);
+        }
+
+        if (!string.IsNullOrEmpty(criteria.UserType))
+        {
+            query = query.Where(x => x.UserType == criteria.UserType);
+        }
+
+        return query;
+    }
+
+    protected virtual async Task<IList<ApplicationUser>> GetInactiveUsersAsync(IQueryable<ApplicationUser> query, string userType, DateTime inactiveBefore)
+    {
+        return await query
+            .Where(x => x.UserType == userType
+                && x.CreatedDate <= inactiveBefore
+                && (x.LastLoginDate == null || x.LastLoginDate <= inactiveBefore))
+            .ToListAsync();
+    }
+
+    protected virtual async Task<IList<InactiveUser>> GetUpcomingLocksAsync(IList<ApplicationUser> users, IDictionary<string, InactivityPolicy> policies, DateTime lockBefore)
+    {
+        var result = new List<InactiveUser>();
+
+        foreach (var chunk in users.Chunk(ChunkSize))
+        {
+            var states = await stateService.GetByUserIdsAsync(chunk.Select(x => x.Id));
+
+            foreach (var user in chunk)
+            {
+                states.TryGetValue(user.Id, out var state);
+
+                if (!policies.TryGetValue(user.StoreId ?? string.Empty, out var policy))
+                {
+                    continue;
+                }
+
+                var inactiveUser = ToInactiveUser(user, state);
+                inactiveUser.Mode = policy.Mode;
+                inactiveUser.ExpectedLockDate = inactiveUser.InactiveSince.AddDays(policy.DaysUntilLock);
+
+                if (inactiveUser.ExpectedLockDate <= lockBefore)
+                {
+                    result.Add(inactiveUser);
+                }
+            }
+        }
+
+        return result;
     }
 }

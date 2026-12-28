@@ -26,6 +26,7 @@
       <VcColumn id="storeId" :title="$t('ACCOUNT_LOCKOUT.FIELDS.STORE')" />
       <VcColumn id="inactiveSince" :title="$t('ACCOUNT_LOCKOUT.FIELDS.INACTIVE_SINCE')" type="datetime" />
       <VcColumn id="expectedLockDate" :title="$t('ACCOUNT_LOCKOUT.FIELDS.LOCK_DATE')" type="datetime" mobile-role="field" always-visible />
+      <VcColumn id="mode" :title="$t('ACCOUNT_LOCKOUT.FIELDS.MODE')" mobile-role="field" />
     </VcDataTable>
   </VcBlade>
 </template>

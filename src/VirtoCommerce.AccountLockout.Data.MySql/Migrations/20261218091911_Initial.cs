@@ -77,11 +77,6 @@ namespace VirtoCommerce.AccountLockout.Data.MySql.Migrations
                 name: "IX_UserInactivityState_LockedDate",
                 table: "UserInactivityState",
                 column: "LockedDate");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_UserInactivityState_WarningDay",
-                table: "UserInactivityState",
-                column: "WarningDay");
         }
 
         /// <inheritdoc />

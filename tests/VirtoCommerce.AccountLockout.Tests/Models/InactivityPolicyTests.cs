@@ -37,12 +37,9 @@ public class InactivityPolicyTests
     }
 
     [Theory]
-    [InlineData(90, new[] { 7, 1 }, true)]
-    [InlineData(90, new int[0], true)]
-    [InlineData(0, new int[0], false)]
-    [InlineData(7, new[] { 7 }, false)]
-    [InlineData(90, new[] { 0 }, false)]
-    public void Validate_Should_RejectPolicy_When_ValuesContradictEachOther(int days, int[] warningDays, bool expectedValid)
+    [InlineData(90, new[] { 7, 1 })]
+    [InlineData(90, new int[0])]
+    public void Validate_Should_AcceptPolicy_When_WarningDaysAreBelowDaysUntilLock(int days, int[] warningDays)
     {
         // Arrange
         var policy = new InactivityPolicy { DaysUntilLock = days, WarningDays = warningDays };
@@ -51,6 +48,22 @@ public class InactivityPolicyTests
         policy.Validate();
 
         // Assert
-        Assert.Equal(expectedValid, policy.IsValid);
+        Assert.True(policy.IsValid);
+    }
+
+    [Theory]
+    [InlineData(0, new int[0])]
+    [InlineData(7, new[] { 7 })]
+    [InlineData(90, new[] { 0 })]
+    public void Validate_Should_RejectPolicy_When_ValuesContradictEachOther(int days, int[] warningDays)
+    {
+        // Arrange
+        var policy = new InactivityPolicy { DaysUntilLock = days, WarningDays = warningDays };
+
+        // Act
+        policy.Validate();
+
+        // Assert
+        Assert.False(policy.IsValid);
     }
 }

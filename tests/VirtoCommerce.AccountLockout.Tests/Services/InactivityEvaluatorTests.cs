@@ -246,7 +246,7 @@ public class InactivityEvaluatorTests
     }
 
     [Fact]
-    public void Evaluate_Should_RecordUnlock_When_UserLockedByModuleIsNoLongerLocked()
+    public void Evaluate_Should_ReconcileLock_When_UserMarkedLockedIsNotLocked()
     {
         // Arrange
         var state = new UserInactivityState { LockedDate = Now.AddDays(-3) };
@@ -255,7 +255,7 @@ public class InactivityEvaluatorTests
         var decision = InactivityEvaluator.Evaluate(User(400), state, Policy(), Now);
 
         // Assert
-        Assert.Equal(InactivityAction.RecordUnlock, decision.Action);
+        Assert.Equal(InactivityAction.ReconcileLock, decision.Action);
     }
 
     [Theory]

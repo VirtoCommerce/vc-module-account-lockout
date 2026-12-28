@@ -18,7 +18,7 @@ public abstract class DatabaseTestsBase : IDisposable
         dbContext.Database.EnsureCreated();
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         _connection.Dispose();
         GC.SuppressFinalize(this);

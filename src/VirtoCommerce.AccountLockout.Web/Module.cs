@@ -69,8 +69,7 @@ public class Module : IModule, IHasConfiguration
 
         serviceCollection.TryAddSingleton(TimeProvider.System);
 
-        serviceCollection.AddSingleton<InactivityPolicySettings>();
-        serviceCollection.AddSingleton<IInactivityPolicySettings>(provider => provider.GetRequiredService<InactivityPolicySettings>());
+        serviceCollection.AddSingleton<IInactivityPolicySettings, InactivityPolicySettings>();
         serviceCollection.AddTransient<IInactivityPolicyResolver, InactivityPolicyResolver>();
         serviceCollection.AddTransient<IUserInactivityStateService, UserInactivityStateService>();
         serviceCollection.AddTransient<ILockoutJournalService, LockoutJournalService>();
@@ -92,7 +91,6 @@ public class Module : IModule, IHasConfiguration
     {
         var serviceProvider = appBuilder.ApplicationServices;
 
-        // Register settings
         var settingsManager = serviceProvider.GetRequiredService<ISettingsManager>();
         settingsManager.RegisterSettings(General.AllGeneralSettings, ModuleInfo.Id);
 
@@ -102,11 +100,9 @@ public class Module : IModule, IHasConfiguration
         settingsManager.RegisterSettings(policySettings.StoreSettings, ModuleInfo.Id);
         settingsManager.RegisterSettingsForType(policySettings.StoreSettings, nameof(Store));
 
-        // Register permissions
         var permissionsRegistrar = serviceProvider.GetRequiredService<IPermissionsRegistrar>();
         permissionsRegistrar.RegisterPermissions(ModuleInfo.Id, "Account Lockout", ModuleConstants.Security.Permissions.AllPermissions);
 
-        // Register notifications
         var notificationRegistrar = serviceProvider.GetRequiredService<INotificationRegistrar>();
         var templatesPath = Path.Combine(ModuleInfo.FullPhysicalPath, "NotificationTemplates");
         notificationRegistrar.RegisterNotification<StaffInactivityWarningEmailNotification>().WithTemplatesFromPath(templatesPath);
@@ -114,12 +110,10 @@ public class Module : IModule, IHasConfiguration
         notificationRegistrar.RegisterNotification<CustomerInactivityWarningEmailNotification>().WithTemplatesFromPath(templatesPath);
         notificationRegistrar.RegisterNotification<CustomerInactivityLockedEmailNotification>().WithTemplatesFromPath(templatesPath);
 
-        // Register event handlers
         appBuilder.RegisterEventHandler<UserChangedEvent, PlatformUserChangedEventHandler>();
         appBuilder.RegisterEventHandler<UserInactivityWarnedEvent, InactivityNotificationHandler>();
         appBuilder.RegisterEventHandler<UserLockedForInactivityEvent, InactivityNotificationHandler>();
 
-        // Apply migrations
         using var serviceScope = serviceProvider.CreateScope();
         using var dbContext = serviceScope.ServiceProvider.GetRequiredService<AccountLockoutDbContext>();
         dbContext.Database.Migrate();

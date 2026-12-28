@@ -154,14 +154,32 @@ public class InactivityLockoutService(
         await WriteUnlockAsync(user, initiator, now);
     }
 
-    public virtual async Task RecordMissedUnlockAsync(ApplicationUser user, DateTime now)
+    public virtual async Task ReconcileLockAsync(ApplicationUser user, DateTime lockedDate, DateTime now)
     {
         ArgumentNullException.ThrowIfNull(user);
 
+        if (await journalService.IsLockRecordedAsync(user.Id, lockedDate))
+        {
+            await RecordMissedUnlockAsync(user, now);
+        }
+        else
+        {
+            await RevertInterruptedLockAsync(user);
+        }
+    }
+
+    protected virtual async Task RecordMissedUnlockAsync(ApplicationUser user, DateTime now)
+    {
         if (await stateService.TryMarkUnlockedAsync(user.Id, now))
         {
             await WriteUnlockAsync(user, SystemInitiator, now);
         }
+    }
+
+    protected virtual async Task RevertInterruptedLockAsync(ApplicationUser user)
+    {
+        logger.LogWarning("Account lockout: the lock of user {UserId} was interrupted before it was journalled; the next run repeats it", user.Id);
+        await stateService.RevertLockAsync(user.Id);
     }
 
     protected virtual async Task WriteUnlockAsync(ApplicationUser user, string initiator, DateTime now)
@@ -171,7 +189,7 @@ public class InactivityLockoutService(
 
         await journalService.AddAsync(entry);
 
-        await eventPublisher.Publish(new UserInactivityLockReleasedEvent
+        await eventPublisher.Publish(new UserInactivityPeriodRestartedEvent
         {
             User = user,
             Initiator = entry.Initiator,

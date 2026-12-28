@@ -84,6 +84,27 @@ public class AccountLockoutJobTests : DatabaseTestsBase
         _userLockoutService.Verify(x => x.LockAsync(overdueUser), Times.Never);
     }
 
+    [Fact]
+    public async Task Execute_Should_LockUserOnNextRun_When_PreviousRunStoppedBeforeLock()
+    {
+        // Arrange
+        var user = AddUser(400);
+        var stateService = new UserInactivityStateService(CreateRepository);
+        await stateService.TryMarkLockedAsync(user.Id, Now.AddDays(-1));
+
+        // Act
+        await CreateJob().Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+        var stateAfterFirstRun = (await stateService.GetByUserIdsAsync([user.Id]))[user.Id];
+        await CreateJob().Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Null(stateAfterFirstRun.LockedDate);
+        Assert.Null(stateAfterFirstRun.UnlockedDate);
+        _userLockoutService.Verify(x => x.LockAsync(user), Times.Once);
+        var journal = await new LockoutJournalSearchService(CreateRepository).SearchAsync(new LockoutJournalSearchCriteria { UserId = user.Id, Take = 10 });
+        Assert.Equal(LockoutJournalEventType.Locked, Assert.Single(journal.Results).EventType);
+    }
+
     private ApplicationUser AddUser(int daysSinceSignIn)
     {
         var user = User(daysSinceSignIn);

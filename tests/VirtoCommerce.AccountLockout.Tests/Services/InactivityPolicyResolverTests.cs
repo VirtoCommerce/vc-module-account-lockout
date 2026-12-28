@@ -20,7 +20,7 @@ public class InactivityPolicyResolverTests
 
     public InactivityPolicyResolverTests()
     {
-        _policySettings.Initialize(["Administrator", "Manager", "Customer"]);
+        _policySettings.Initialize(["Administrator", "Manager", "Customer", "Partner"]);
     }
 
     [Fact]
@@ -110,6 +110,68 @@ public class InactivityPolicyResolverTests
         // Assert
         Assert.False(policy.IsValid);
         Assert.False(policy.IsActive);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_ReturnDefaultPolicy_When_AddedUserTypeHasNoOwnMode()
+    {
+        // Arrange
+        _savedValues[(Inactivity.ModeName(Inactivity.DefaultPolicyName), null)] = "Off";
+
+        // Act
+        var policy = await CreateResolver().ResolveAsync("Partner", null);
+
+        // Assert
+        Assert.Equal(InactivityPolicySource.Default, policy.Source);
+        Assert.Equal(InactivityLockoutMode.Off, policy.Mode);
+        Assert.Equal(365, policy.DaysUntilLock);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_TakeUnsetValuesFromDefaultPolicy_When_AddedUserTypeHasOwnMode()
+    {
+        // Arrange
+        _savedValues[(Inactivity.DaysUntilLockName(Inactivity.DefaultPolicyName), null)] = 200;
+        _savedValues[(Inactivity.ModeName("Partner"), null)] = "NotifyOnly";
+        _savedValues[(Inactivity.WarningDaysName("Partner"), null)] = "none";
+
+        // Act
+        var policy = await CreateResolver().ResolveAsync("Partner", null);
+
+        // Assert
+        Assert.Equal(InactivityPolicySource.UserType, policy.Source);
+        Assert.Equal(InactivityLockoutMode.NotifyOnly, policy.Mode);
+        Assert.Equal(200, policy.DaysUntilLock);
+        Assert.Empty(policy.WarningDays);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_ReturnDefaultPolicyOfStore_When_AddedUserTypeHasNoOwnMode()
+    {
+        // Arrange
+        _savedValues[(Inactivity.StoreModeName(Inactivity.DefaultPolicyName), StoreId)] = "Off";
+
+        // Act
+        var policy = await CreateResolver().ResolveAsync("Partner", StoreId);
+
+        // Assert
+        Assert.Equal(InactivityPolicySource.Store, policy.Source);
+        Assert.Equal(InactivityLockoutMode.Off, policy.Mode);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_IgnoreDefaultPolicyOfStore_When_AddedUserTypeHasOwnMode()
+    {
+        // Arrange
+        _savedValues[(Inactivity.StoreModeName(Inactivity.DefaultPolicyName), StoreId)] = "Off";
+        _savedValues[(Inactivity.ModeName("Partner"), null)] = "Lock";
+
+        // Act
+        var policy = await CreateResolver().ResolveAsync("Partner", StoreId);
+
+        // Assert
+        Assert.Equal(InactivityPolicySource.UserType, policy.Source);
+        Assert.Equal(InactivityLockoutMode.Lock, policy.Mode);
     }
 
     private InactivityPolicyResolver CreateResolver()

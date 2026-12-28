@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using VirtoCommerce.AccountLockout.Data.Models;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Data.Infrastructure;
 
 namespace VirtoCommerce.AccountLockout.Data.Repositories;
@@ -36,7 +37,8 @@ public class AccountLockoutRepository : DbContextRepositoryBase<AccountLockoutDb
             return;
         }
 
-        var entity = new UserInactivityStateEntity { UserId = userId };
+        var entity = AbstractTypeFactory<UserInactivityStateEntity>.TryCreateInstance();
+        entity.UserId = userId;
         DbContext.Add(entity);
 
         try

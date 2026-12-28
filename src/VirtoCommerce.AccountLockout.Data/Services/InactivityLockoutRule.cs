@@ -76,8 +76,8 @@ public class InactivityLockoutRule(
             case InactivityAction.Skip:
                 await lockoutService.SkipAsync(user, policy, decision, ModuleConstants.SkipReasons.LockoutDisabled, now);
                 break;
-            case InactivityAction.RecordUnlock:
-                await lockoutService.RecordMissedUnlockAsync(user, now);
+            case InactivityAction.ReconcileLock:
+                await lockoutService.ReconcileLockAsync(user, state.LockedDate.Value, now);
                 break;
         }
     }

@@ -23,7 +23,6 @@ public class AccountLockoutDbContext : DbContextBase
 
         modelBuilder.Entity<UserInactivityStateEntity>().ToTable("UserInactivityState").HasKey(x => x.UserId);
         modelBuilder.Entity<UserInactivityStateEntity>().HasIndex(x => x.LockedDate);
-        modelBuilder.Entity<UserInactivityStateEntity>().HasIndex(x => x.WarningDay);
 
         modelBuilder.Entity<LockoutJournalEntryEntity>().ToTable("LockoutJournalEntry").HasKey(x => x.Id);
         modelBuilder.Entity<LockoutJournalEntryEntity>().Property(x => x.Id).HasMaxLength(IdLength).ValueGeneratedOnAdd();

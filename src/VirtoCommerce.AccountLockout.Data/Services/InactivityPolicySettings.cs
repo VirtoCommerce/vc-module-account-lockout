@@ -50,7 +50,13 @@ public class InactivityPolicySettings : IInactivityPolicySettings
         _storeSettings = storeSettings;
     }
 
-    public virtual int GetDefaultDaysUntilLock(string userType)
+    protected virtual bool InheritsDefaultPolicy(string userType)
+    {
+        return !userType.EqualsIgnoreCase(Inactivity.DefaultPolicyName)
+            && !Enum.GetNames<UserType>().Contains(userType, StringComparer.OrdinalIgnoreCase);
+    }
+
+    protected virtual int GetDefaultDaysUntilLock(string userType)
     {
         return userType.EqualsIgnoreCase(nameof(UserType.Administrator)) || userType.EqualsIgnoreCase(nameof(UserType.Manager))
             ? Inactivity.StaffDaysUntilLock
@@ -62,14 +68,17 @@ public class InactivityPolicySettings : IInactivityPolicySettings
         var groupName = GetGroupName(userType);
         var title = GetTitle(userType);
 
+        var inherits = InheritsDefaultPolicy(userType);
+        var modes = Enum.GetNames<InactivityLockoutMode>();
+
         yield return new SettingDescriptor
         {
             Name = Inactivity.ModeName(userType),
             DisplayName = $"{title}: mode",
             GroupName = groupName,
             ValueType = SettingValueType.ShortText,
-            AllowedValues = Enum.GetNames<InactivityLockoutMode>().ToArray<object>(),
-            DefaultValue = nameof(InactivityLockoutMode.Lock),
+            AllowedValues = (inherits ? modes.Prepend(InheritMode) : modes).ToArray<object>(),
+            DefaultValue = inherits ? InheritMode : nameof(InactivityLockoutMode.Lock),
         };
 
         yield return new SettingDescriptor
@@ -78,7 +87,7 @@ public class InactivityPolicySettings : IInactivityPolicySettings
             DisplayName = $"{title}: days without sign-in until lock",
             GroupName = groupName,
             ValueType = SettingValueType.PositiveInteger,
-            DefaultValue = GetDefaultDaysUntilLock(userType),
+            DefaultValue = inherits ? null : GetDefaultDaysUntilLock(userType),
         };
 
         yield return new SettingDescriptor
@@ -87,7 +96,7 @@ public class InactivityPolicySettings : IInactivityPolicySettings
             DisplayName = $"{title}: warning days before lock, comma-separated, or \"none\"",
             GroupName = groupName,
             ValueType = SettingValueType.ShortText,
-            DefaultValue = Inactivity.DefaultWarningDays,
+            DefaultValue = inherits ? null : Inactivity.DefaultWarningDays,
         };
     }
 

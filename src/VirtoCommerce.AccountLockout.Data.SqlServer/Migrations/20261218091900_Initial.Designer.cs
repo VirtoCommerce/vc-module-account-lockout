@@ -107,8 +107,6 @@ namespace VirtoCommerce.AccountLockout.Data.SqlServer.Migrations
 
                     b.HasIndex("LockedDate");
 
-                    b.HasIndex("WarningDay");
-
                     b.ToTable("UserInactivityState", (string)null);
                 });
 #pragma warning restore 612, 618

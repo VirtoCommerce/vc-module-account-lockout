@@ -26,6 +26,7 @@ export interface InactiveUser {
   expectedLockDate?: string;
   lockedDate?: string;
   warningDay?: number;
+  mode?: "Off" | "NotifyOnly" | "Lock";
 }
 
 export interface InactiveUserSearchCriteria {

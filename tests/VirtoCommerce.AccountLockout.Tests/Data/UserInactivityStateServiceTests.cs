@@ -64,7 +64,7 @@ public class UserInactivityStateServiceTests : DatabaseTestsBase
     }
 
     [Fact]
-    public async Task RevertWarningAsync_Should_RestorePreviousWarningDayAndDate()
+    public async Task RevertWarningAsync_Should_RestorePreviousWarningDayAndDate_When_NextWarningDayIsMarked()
     {
         // Arrange
         var previousWarningDate = Now.AddDays(-6);
@@ -94,7 +94,7 @@ public class UserInactivityStateServiceTests : DatabaseTestsBase
     }
 
     [Fact]
-    public async Task RevertLockAsync_Should_AllowLockAgain()
+    public async Task RevertLockAsync_Should_AllowLockAgain_When_UserIsMarkedLocked()
     {
         // Arrange
         await CreateService().TryMarkLockedAsync(UserId, Now);
@@ -178,7 +178,7 @@ public class UserInactivityStateServiceTests : DatabaseTestsBase
     }
 
     [Fact]
-    public async Task DeleteAsync_Should_RemoveState()
+    public async Task DeleteAsync_Should_RemoveState_When_UserHasState()
     {
         // Arrange
         await CreateService().TryMarkLockedAsync(UserId, Now);

@@ -9,7 +9,7 @@ namespace VirtoCommerce.AccountLockout.Tests.Services;
 public class InactivityPolicySettingsTests
 {
     [Fact]
-    public void Initialize_Should_RegisterThreeSettingsPerTypeAndDefaultPolicy()
+    public void Initialize_Should_CreateThreeSettingsPerTypeAndDefaultPolicy_When_TypeIsRepeated()
     {
         // Arrange
         var settings = Create();
@@ -28,9 +28,8 @@ public class InactivityPolicySettingsTests
     [InlineData("Administrator", 90)]
     [InlineData("Manager", 90)]
     [InlineData("Customer", 365)]
-    [InlineData("Vendor", 365)]
     [InlineData(Inactivity.DefaultPolicyName, 365)]
-    public void Initialize_Should_SetDaysUntilLockByUserType(string userType, int expectedDays)
+    public void Initialize_Should_SetDefaultDaysUntilLock_When_TypeDoesNotInherit(string userType, int expectedDays)
     {
         // Arrange
         var settings = Create();
@@ -43,7 +42,7 @@ public class InactivityPolicySettingsTests
     }
 
     [Fact]
-    public void Initialize_Should_SetModeLockAndWarningDaysSevenAndOne()
+    public void Initialize_Should_SetModeLockAndWarningDaysSevenAndOne_When_TypeIsBuiltIn()
     {
         // Arrange
         var settings = Create();
@@ -57,7 +56,7 @@ public class InactivityPolicySettingsTests
     }
 
     [Fact]
-    public void Initialize_Should_MakeStoreSettingsInheritGlobalPolicy()
+    public void Initialize_Should_MakeStoreSettingsInheritGlobalPolicy_When_TypeIsBuiltIn()
     {
         // Arrange
         var settings = Create();
@@ -69,6 +68,24 @@ public class InactivityPolicySettingsTests
         Assert.Equal(InactivityPolicySettings.InheritMode, settings.StoreSettings.Single(x => x.Name == Inactivity.StoreModeName("Customer")).DefaultValue);
         Assert.Null(settings.StoreSettings.Single(x => x.Name == Inactivity.StoreDaysUntilLockName("Customer")).DefaultValue);
         Assert.Null(settings.StoreSettings.Single(x => x.Name == Inactivity.StoreWarningDaysName("Customer")).DefaultValue);
+    }
+
+    [Fact]
+    public void Initialize_Should_MakeTypeInheritDefaultPolicy_When_TypeIsNotBuiltIn()
+    {
+        // Arrange
+        var settings = Create();
+
+        // Act
+        settings.Initialize(["Customer", "Vendor"]);
+
+        // Assert
+        var mode = settings.GlobalSettings.Single(x => x.Name == Inactivity.ModeName("Vendor"));
+        Assert.Equal(InactivityPolicySettings.InheritMode, mode.DefaultValue);
+        Assert.Contains(InactivityPolicySettings.InheritMode, mode.AllowedValues);
+        Assert.Null(DefaultOf(settings, Inactivity.DaysUntilLockName("Vendor")));
+        Assert.Null(DefaultOf(settings, Inactivity.WarningDaysName("Vendor")));
+        Assert.DoesNotContain(InactivityPolicySettings.InheritMode, settings.GlobalSettings.Single(x => x.Name == Inactivity.ModeName("Customer")).AllowedValues);
     }
 
     private static InactivityPolicySettings Create()

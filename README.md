@@ -8,7 +8,7 @@ The module locks accounts that were inactive longer than a policy allows. It war
 - Activity is the last sign-in date that the platform keeps (`LastLoginDate`). A token refresh and a request with an API key do not count.
 - The lock is the platform lock (`LockoutEnd` at the maximum date), set through the platform `IUserLockoutService`, which also ends the user's sessions. An administrator unlocks in the user blade; any unlock starts the period again, also of a user the module did not lock.
 - The lists of locked users and upcoming locks and the journal are in the *Account lockout* menu of both the AngularJS admin and the Admin Shell.
-- The module replaces the inactivity job of the platform (`AutoAccountLockoutJob`) and takes over its settings from `IdentityOptions:Lockout`.
+- The module replaces the inactivity job of the platform (`AutoAccountLockoutJob`) and takes over its schedule; see [Settings of the old platform job](#settings-of-the-old-platform-job).
 
 Dependencies: Notifications, Store.
 
@@ -16,11 +16,11 @@ Dependencies: Notifications, Store.
 
 | Setting | Values | Default |
 |---|---|---|
-| Mode | `Off`; `NotifyOnly`: warnings are sent, nothing is locked; `Lock` | `Lock` |
-| Days without sign-in until lock | Positive number | Administrator and Manager 90, other types 365 |
-| Warning days | Days before the lock, comma-separated; `none` or empty for no warnings | `7,1` |
+| Mode | `Off`; `NotifyOnly`: warnings are sent, nothing is locked; `Lock`; for a type the installation added also `Inherit` | `Lock`; `Inherit` for a type the installation added |
+| Days without sign-in until lock | Positive number | Administrator and Manager 90, Customer and "Other user types" 365 |
+| Warning days | Days before the lock, comma-separated; `none` for no warnings | `7,1` |
 
-The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type added later gets its settings after a restart; until then it gets the policy "Other user types". The store mode `Inherit` takes the global policy; otherwise an empty store value takes the global value.
+The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; an empty value of such a type also takes the value of "Other user types". Its settings appear after a restart. The store mode `Inherit` takes the global policy; otherwise an empty store value takes the global value.
 
 The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock by an administrator. A policy whose warning days are not smaller than the days until lock is not applied: the job passes its users over and writes this to the log.
 
@@ -32,7 +32,11 @@ When `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `true`, `CronAut
 
 ## Job
 
-`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once.
+`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it.
+
+## Upcoming locks
+
+The list shows every user who reaches the end of the period within the chosen days (30 when no filter is set), whether or not a warning was sent: also users without an e-mail and users whose policy has no warnings. The mode column tells who is locked (`Lock`) and who is only warned (`NotifyOnly`). Users whose policy is `Off` or not valid, and users with lockout disabled, are not listed.
 
 ## Notifications
 
@@ -48,7 +52,7 @@ Template data: `user_name`, `days_left`, `lock_date`, `store_name`, `store_url`,
 | Endpoint | Content |
 |---|---|
 | `POST api/account-lockout/locked/search` | Users locked for inactivity |
-| `POST api/account-lockout/upcoming/search` | Warned users with their lock date |
+| `POST api/account-lockout/upcoming/search` | Users whose period ends within `lockWithinDays` (30 by default), with the lock date and the mode |
 | `POST api/account-lockout/journal/search` | Journal of warnings, locks, unlocks and skipped users |
 | `GET api/account-lockout/users/{userId}/policy` | The policy that applies to a user |
 

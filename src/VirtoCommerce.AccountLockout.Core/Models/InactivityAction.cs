@@ -6,5 +6,5 @@ public enum InactivityAction
     Warn,
     Lock,
     Skip,
-    RecordUnlock,
+    ReconcileLock,
 }
