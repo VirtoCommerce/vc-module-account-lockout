@@ -183,29 +183,43 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
-    public async Task RecordUnlockAsync_Should_WriteJournalWithInitiator_When_ModuleLockedUser()
+    public async Task RecordUnlockAsync_Should_StartInactivityPeriodAndWriteJournal_When_UserIsUnlocked()
+    {
+        // Arrange
+        var user = User(400);
+
+        // Act
+        await CreateService().RecordUnlockAsync(user, "admin", Now);
+
+        // Assert
+        _stateService.Verify(x => x.MarkUnlockedAsync(user.Id, Now), Times.Once);
+        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Unlocked && e.Initiator == "admin")), Times.Once);
+        _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityLockReleasedEvent>(e => e.Initiator == "admin"), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task RecordMissedUnlockAsync_Should_WriteJournalBySystem_When_ModuleLockedUser()
     {
         // Arrange
         var user = User(400);
         _stateService.Setup(x => x.TryMarkUnlockedAsync(user.Id, Now)).ReturnsAsync(true);
 
         // Act
-        await CreateService().RecordUnlockAsync(user, "admin", Now);
+        await CreateService().RecordMissedUnlockAsync(user, Now);
 
         // Assert
-        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Unlocked && e.Initiator == "admin")), Times.Once);
-        _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityLockReleasedEvent>(e => e.Initiator == "admin"), default), Times.Once);
+        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Unlocked && e.Initiator == InactivityLockoutService.SystemInitiator)), Times.Once);
     }
 
     [Fact]
-    public async Task RecordUnlockAsync_Should_DoNothing_When_ModuleDidNotLockUser()
+    public async Task RecordMissedUnlockAsync_Should_DoNothing_When_UnlockIsAlreadyRecorded()
     {
         // Arrange
         var user = User(400);
         _stateService.Setup(x => x.TryMarkUnlockedAsync(user.Id, Now)).ReturnsAsync(false);
 
         // Act
-        await CreateService().RecordUnlockAsync(user, "admin", Now);
+        await CreateService().RecordMissedUnlockAsync(user, Now);
 
         // Assert
         _journalService.VerifyNoOtherCalls();

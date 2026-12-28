@@ -32,7 +32,9 @@ public static class InactivityEvaluator
 
         decision.InactiveSince = GetInactiveSince(user, state);
         decision.LockDate = decision.InactiveSince.AddDays(policy.DaysUntilLock);
-        decision.ClearWarning = state?.WarningDay != null && (state.WarningDate == null || state.WarningDate < decision.InactiveSince);
+
+        var daysLeft = (int)Math.Ceiling((decision.LockDate - now).TotalDays);
+        decision.ClearWarning = IsWarningOutdated(state, decision.InactiveSince, daysLeft);
 
         if (!decision.ClearWarning)
         {
@@ -54,7 +56,7 @@ public static class InactivityEvaluator
             return decision;
         }
 
-        decision.DaysLeft = (int)Math.Ceiling((decision.LockDate - now).TotalDays);
+        decision.DaysLeft = daysLeft;
 
         if (!string.IsNullOrEmpty(user.Email) && TryGetDueWarningDay(policy, decision, out var warningDay))
         {
@@ -85,6 +87,11 @@ public static class InactivityEvaluator
         }
 
         return result;
+    }
+
+    private static bool IsWarningOutdated(UserInactivityState state, DateTime inactiveSince, int daysLeft)
+    {
+        return state?.WarningDay != null && (state.WarningDate == null || state.WarningDate < inactiveSince || state.WarningDay < daysLeft);
     }
 
     private static bool TryGetDueWarningDay(InactivityPolicy policy, InactivityDecision decision, out int warningDay)

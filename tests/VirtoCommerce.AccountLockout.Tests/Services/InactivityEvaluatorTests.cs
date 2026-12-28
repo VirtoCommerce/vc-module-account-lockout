@@ -49,6 +49,22 @@ public class InactivityEvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_Should_ClearWarningAndWarnAgain_When_DaysUntilLockWereIncreased()
+    {
+        // Arrange
+        var state = new UserInactivityState { WarningDay = 1, WarningDate = Now.AddDays(-1) };
+
+        // Act
+        var decision = InactivityEvaluator.Evaluate(User(175), state, Policy(days: 180), Now);
+
+        // Assert
+        Assert.True(decision.ClearWarning);
+        Assert.Equal(InactivityAction.Warn, decision.Action);
+        Assert.Equal(7, decision.WarningDay);
+        Assert.Null(decision.PreviousWarningDay);
+    }
+
+    [Fact]
     public void Evaluate_Should_WarnWithNextWarningDay_When_NextWarningDayCame()
     {
         // Arrange

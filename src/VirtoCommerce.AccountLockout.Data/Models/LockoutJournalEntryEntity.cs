@@ -33,7 +33,7 @@ public class LockoutJournalEntryEntity : Entity
 
     public int? PolicyDays { get; set; }
 
-    [StringLength(128)]
+    [StringLength(256)]
     public string Initiator { get; set; }
 
     [StringLength(DetailsMaxLength)]

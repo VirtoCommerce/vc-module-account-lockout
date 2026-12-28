@@ -45,8 +45,8 @@ namespace VirtoCommerce.AccountLockout.Data.SqlServer.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Initiator")
-                        .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<int?>("PolicyDays")
                         .HasColumnType("int");

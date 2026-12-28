@@ -81,7 +81,7 @@ public class InactivityLockoutRuleTests
         await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
 
         // Assert
-        _lockoutService.Verify(x => x.RecordUnlockAsync(user, InactivityLockoutService.SystemInitiator, Now), Times.Once);
+        _lockoutService.Verify(x => x.RecordMissedUnlockAsync(user, Now), Times.Once);
         _lockoutService.Verify(x => x.LockAsync(It.IsAny<ApplicationUser>(), It.IsAny<InactivityPolicy>(), It.IsAny<InactivityDecision>(), It.IsAny<DateTime>()), Times.Never);
     }
 

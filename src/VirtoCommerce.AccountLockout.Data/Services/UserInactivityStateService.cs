@@ -60,7 +60,14 @@ public class UserInactivityStateService(Func<IAccountLockoutRepository> reposito
     {
         using var repository = repositoryFactory();
 
-        return await repository.SetUnlockedAsync(userId, date) == 1;
+        return await repository.ReleaseLockAsync(userId, date) == 1;
+    }
+
+    public virtual async Task MarkUnlockedAsync(string userId, DateTime date)
+    {
+        using var repository = repositoryFactory();
+        await repository.EnsureStateAsync(userId);
+        await repository.SetUnlockedAsync(userId, date);
     }
 
     public virtual async Task<bool> TrySetSkipReasonAsync(string userId, string reason)

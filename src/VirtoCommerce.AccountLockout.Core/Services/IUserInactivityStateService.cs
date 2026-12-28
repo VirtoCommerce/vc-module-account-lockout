@@ -21,6 +21,8 @@ public interface IUserInactivityStateService
 
     Task<bool> TryMarkUnlockedAsync(string userId, DateTime date);
 
+    Task MarkUnlockedAsync(string userId, DateTime date);
+
     Task<bool> TrySetSkipReasonAsync(string userId, string reason);
 
     Task ClearSkipReasonAsync(string userId);

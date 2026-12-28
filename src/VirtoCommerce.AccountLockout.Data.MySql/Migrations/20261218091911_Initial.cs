@@ -33,7 +33,7 @@ namespace VirtoCommerce.AccountLockout.Data.MySql.Migrations
                     EventDate = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     InactiveSince = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     PolicyDays = table.Column<int>(type: "int", nullable: true),
-                    Initiator = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true)
+                    Initiator = table.Column<string>(type: "varchar(256)", maxLength: 256, nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     Details = table.Column<string>(type: "varchar(1024)", maxLength: 1024, nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4")

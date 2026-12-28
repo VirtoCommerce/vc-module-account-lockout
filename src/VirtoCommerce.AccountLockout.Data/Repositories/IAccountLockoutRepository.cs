@@ -29,6 +29,8 @@ public interface IAccountLockoutRepository : IRepository
 
     Task<int> SetUnlockedAsync(string userId, DateTime date);
 
+    Task<int> ReleaseLockAsync(string userId, DateTime date);
+
     Task<int> SetSkipReasonAsync(string userId, string reason);
 
     Task<int> ClearSkipReasonAsync(string userId);

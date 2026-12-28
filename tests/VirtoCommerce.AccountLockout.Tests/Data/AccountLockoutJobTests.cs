@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -10,6 +11,7 @@ using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Data.Jobs;
 using VirtoCommerce.AccountLockout.Data.Services;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.Jobs;
 using VirtoCommerce.Platform.Core.Security;
@@ -23,6 +25,7 @@ namespace VirtoCommerce.AccountLockout.Tests.Data;
 [Trait("Category", "Unit")]
 public class AccountLockoutJobTests : DatabaseTestsBase
 {
+    private readonly Mock<IDistributedLock> _distributedLock = new();
     private readonly Mock<IEventPublisher> _eventPublisher = new();
     private readonly Mock<IUserLockoutService> _userLockoutService = new();
     private readonly Mock<UserManager<ApplicationUser>> _userManager = new(Mock.Of<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
@@ -35,6 +38,9 @@ public class AccountLockoutJobTests : DatabaseTestsBase
             .Setup(x => x.LockAsync(It.IsAny<ApplicationUser>()))
             .Callback((ApplicationUser user) => user.LockoutEnd = DateTimeOffset.MaxValue)
             .ReturnsAsync(IdentityResult.Success);
+        _distributedLock
+            .Setup(x => x.TryAcquireAsync(AccountLockoutJob.LockResource, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Mock.Of<IDistributedLockHandle>());
     }
 
     [Fact]
@@ -60,6 +66,22 @@ public class AccountLockoutJobTests : DatabaseTestsBase
         Assert.Contains(journal.Results, x => x.UserId == overdueUser.Id && x.EventType == LockoutJournalEventType.Locked);
         Assert.Contains(journal.Results, x => x.UserId == warnedUser.Id && x.EventType == LockoutJournalEventType.WarningSent);
         Assert.DoesNotContain(journal.Results, x => x.UserId == activeUser.Id);
+    }
+
+    [Fact]
+    public async Task Execute_Should_SkipRun_When_PreviousRunHoldsLock()
+    {
+        // Arrange
+        var overdueUser = AddUser(400);
+        _distributedLock
+            .Setup(x => x.TryAcquireAsync(AccountLockoutJob.LockResource, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IDistributedLockHandle)null);
+
+        // Act
+        await CreateJob().Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+
+        // Assert
+        _userLockoutService.Verify(x => x.LockAsync(overdueUser), Times.Never);
     }
 
     private ApplicationUser AddUser(int daysSinceSignIn)
@@ -91,7 +113,7 @@ public class AccountLockoutJobTests : DatabaseTestsBase
             NullLogger<InactivityLockoutService>.Instance);
         var rule = new InactivityLockoutRule(CreatePolicyResolver(), stateService, lockoutService, NullLogger<InactivityLockoutRule>.Instance);
 
-        return new AccountLockoutJob(userSearchService.Object, [rule], new TestTimeProvider(Now), NullLogger<AccountLockoutJob>.Instance);
+        return new AccountLockoutJob(userSearchService.Object, [rule], _distributedLock.Object, new TestTimeProvider(Now), NullLogger<AccountLockoutJob>.Instance);
     }
 
     private static InactivityPolicyResolver CreatePolicyResolver()

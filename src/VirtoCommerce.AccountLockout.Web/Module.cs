@@ -99,6 +99,7 @@ public class Module : IModule, IHasConfiguration
         var policySettings = serviceProvider.GetRequiredService<IInactivityPolicySettings>();
         policySettings.Initialize(GetUserTypes(serviceProvider, settingsManager));
         settingsManager.RegisterSettings(policySettings.GlobalSettings, ModuleInfo.Id);
+        settingsManager.RegisterSettings(policySettings.StoreSettings, ModuleInfo.Id);
         settingsManager.RegisterSettingsForType(policySettings.StoreSettings, nameof(Store));
 
         // Register permissions

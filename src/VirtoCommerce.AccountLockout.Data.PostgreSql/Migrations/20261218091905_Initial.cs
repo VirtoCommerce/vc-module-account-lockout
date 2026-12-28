@@ -24,7 +24,7 @@ namespace VirtoCommerce.AccountLockout.Data.PostgreSql.Migrations
                     EventDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     InactiveSince = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     PolicyDays = table.Column<int>(type: "integer", nullable: true),
-                    Initiator = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
+                    Initiator = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                     Details = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true)
                 },
                 constraints: table =>

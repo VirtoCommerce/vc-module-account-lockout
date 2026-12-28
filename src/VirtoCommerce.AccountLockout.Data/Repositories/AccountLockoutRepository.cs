@@ -97,13 +97,12 @@ public class AccountLockoutRepository : DbContextRepositoryBase<AccountLockoutDb
 
     public virtual Task<int> SetUnlockedAsync(string userId, DateTime date)
     {
-        return UserInactivityStates
-            .Where(x => x.UserId == userId && x.LockedDate != null)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.LockedDate, (DateTime?)null)
-                .SetProperty(x => x.UnlockedDate, date)
-                .SetProperty(x => x.WarningDay, (int?)null)
-                .SetProperty(x => x.WarningDate, (DateTime?)null));
+        return UpdateUnlockedAsync(UserInactivityStates.Where(x => x.UserId == userId), date);
+    }
+
+    public virtual Task<int> ReleaseLockAsync(string userId, DateTime date)
+    {
+        return UpdateUnlockedAsync(UserInactivityStates.Where(x => x.UserId == userId && x.LockedDate != null), date);
     }
 
     public virtual Task<int> SetSkipReasonAsync(string userId, string reason)
@@ -130,5 +129,14 @@ public class AccountLockoutRepository : DbContextRepositoryBase<AccountLockoutDb
     protected virtual Task<bool> StateExistsAsync(string userId)
     {
         return UserInactivityStates.AnyAsync(x => x.UserId == userId);
+    }
+
+    protected virtual Task<int> UpdateUnlockedAsync(IQueryable<UserInactivityStateEntity> states, DateTime date)
+    {
+        return states.ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.LockedDate, (DateTime?)null)
+            .SetProperty(x => x.UnlockedDate, date)
+            .SetProperty(x => x.WarningDay, (int?)null)
+            .SetProperty(x => x.WarningDate, (DateTime?)null));
     }
 }

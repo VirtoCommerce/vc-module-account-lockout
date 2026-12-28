@@ -14,4 +14,6 @@ public interface IInactivityLockoutService
     Task SkipAsync(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, string reason, DateTime now);
 
     Task RecordUnlockAsync(ApplicationUser user, string initiator, DateTime now);
+
+    Task RecordMissedUnlockAsync(ApplicationUser user, DateTime now);
 }

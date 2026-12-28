@@ -24,7 +24,7 @@ namespace VirtoCommerce.AccountLockout.Data.SqlServer.Migrations
                     EventDate = table.Column<DateTime>(type: "datetime2", nullable: false),
                     InactiveSince = table.Column<DateTime>(type: "datetime2", nullable: true),
                     PolicyDays = table.Column<int>(type: "int", nullable: true),
-                    Initiator = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
+                    Initiator = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     Details = table.Column<string>(type: "nvarchar(1024)", maxLength: 1024, nullable: true)
                 },
                 constraints: table =>

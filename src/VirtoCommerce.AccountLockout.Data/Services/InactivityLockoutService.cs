@@ -150,11 +150,22 @@ public class InactivityLockoutService(
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        if (!await stateService.TryMarkUnlockedAsync(user.Id, now))
-        {
-            return;
-        }
+        await stateService.MarkUnlockedAsync(user.Id, now);
+        await WriteUnlockAsync(user, initiator, now);
+    }
 
+    public virtual async Task RecordMissedUnlockAsync(ApplicationUser user, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        if (await stateService.TryMarkUnlockedAsync(user.Id, now))
+        {
+            await WriteUnlockAsync(user, SystemInitiator, now);
+        }
+    }
+
+    protected virtual async Task WriteUnlockAsync(ApplicationUser user, string initiator, DateTime now)
+    {
         var entry = CreateEntry(user, LockoutJournalEventType.Unlocked, now, "The inactivity period starts again");
         entry.Initiator = string.IsNullOrEmpty(initiator) ? SystemInitiator : initiator;
 

@@ -136,6 +136,35 @@ public class UserInactivityStateServiceTests : DatabaseTestsBase
     }
 
     [Fact]
+    public async Task MarkUnlockedAsync_Should_SetUnlockedDate_When_ModuleDidNotLockUser()
+    {
+        // Act
+        await CreateService().MarkUnlockedAsync(UserId, Now);
+
+        // Assert
+        var state = (await CreateService().GetByUserIdsAsync([UserId]))[UserId];
+        Assert.Null(state.LockedDate);
+        Assert.Equal(Now, state.UnlockedDate);
+    }
+
+    [Fact]
+    public async Task MarkUnlockedAsync_Should_ClearLockAndWarning_When_ModuleLockedUser()
+    {
+        // Arrange
+        await CreateService().TryMarkWarningAsync(UserId, null, 1, Now.AddDays(-2));
+        await CreateService().TryMarkLockedAsync(UserId, Now.AddDays(-1));
+
+        // Act
+        await CreateService().MarkUnlockedAsync(UserId, Now);
+
+        // Assert
+        var state = (await CreateService().GetByUserIdsAsync([UserId]))[UserId];
+        Assert.Null(state.LockedDate);
+        Assert.Null(state.WarningDay);
+        Assert.Equal(Now, state.UnlockedDate);
+    }
+
+    [Fact]
     public async Task TrySetSkipReasonAsync_Should_ReturnFalse_When_SameReasonIsAlreadySet()
     {
         // Arrange

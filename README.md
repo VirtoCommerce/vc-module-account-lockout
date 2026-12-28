@@ -6,7 +6,7 @@ The module locks accounts that were inactive longer than a policy allows. It war
 
 - Every user type has its own policy: Administrator, Manager, Customer and any type the installation adds to the platform list of account types. A store can override the policy of a type.
 - Activity is the last sign-in date that the platform keeps (`LastLoginDate`). A token refresh and a request with an API key do not count.
-- The lock is the platform lock (`LockoutEnd` at the maximum date), set through the platform `IUserLockoutService`, which also ends the user's sessions. An administrator unlocks in the user blade; the unlock starts the period again.
+- The lock is the platform lock (`LockoutEnd` at the maximum date), set through the platform `IUserLockoutService`, which also ends the user's sessions. An administrator unlocks in the user blade; any unlock starts the period again, also of a user the module did not lock.
 - The lists of locked users and upcoming locks and the journal are in the *Account lockout* menu of both the AngularJS admin and the Admin Shell.
 - The module replaces the inactivity job of the platform (`AutoAccountLockoutJob`) and takes over its settings from `IdentityOptions:Lockout`.
 
@@ -58,7 +58,7 @@ Permissions: `account-lockout:access`, `account-lockout:read`.
 
 | Table | Content |
 |---|---|
-| `UserInactivityState` | A row per user the module has something to record about: day and date of the last warning, lock and unlock by the module, skip reason |
+| `UserInactivityState` | A row per user the module has something to record about: day and date of the last warning, lock by the module, last unlock, skip reason |
 | `LockoutJournalEntry` | Append-only journal of the module decisions |
 
 ## License

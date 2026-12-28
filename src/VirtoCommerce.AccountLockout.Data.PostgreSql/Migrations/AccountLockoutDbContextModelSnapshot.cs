@@ -45,8 +45,8 @@ namespace VirtoCommerce.AccountLockout.Data.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Initiator")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<int?>("PolicyDays")
                         .HasColumnType("integer");
