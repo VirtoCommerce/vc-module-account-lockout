@@ -91,6 +91,7 @@ public class InactivityLockoutService(
             {
                 logger.LogWarning("Account lockout: failed to lock user {UserId} for inactivity: {@Errors}", user.Id, result.Errors);
                 await stateService.RevertLockAsync(user.Id);
+                await RecordRejectedLockAsync(currentUser, policy, decision, result, now);
                 return false;
             }
         }
@@ -161,6 +162,16 @@ public class InactivityLockoutService(
         }
     }
 
+    protected virtual async Task RecordRejectedLockAsync(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, IdentityResult result, DateTime now)
+    {
+        if (await stateService.TrySetSkipReasonAsync(user.Id, ModuleConstants.SkipReasons.LockRejected))
+        {
+            var errors = string.Join(", ", result.Errors.Select(x => x.Code));
+            await journalService.AddAsync(CreateEntry(user, policy, decision, LockoutJournalEventType.Skipped, now,
+                $"{ModuleConstants.SkipReasons.LockRejected}: the platform refused to save the user ({errors}); the next runs try again without a new entry"));
+        }
+    }
+
     public virtual async Task RecordUnlockAsync(ApplicationUser user, string initiator, DateTime now)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -183,12 +194,18 @@ public class InactivityLockoutService(
         }
     }
 
-    public virtual async Task RecordMissingLockAsync(ApplicationUser user, DateTime lockedDate)
+    public virtual async Task RecordMissingLockAsync(ApplicationUser user, InactivityPolicy policy, DateTime inactiveSince, DateTime lockedDate)
     {
         ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(policy);
 
         logger.LogWarning("Account lockout: the lock of user {UserId} was not journalled; the entry is added without a notice", user.Id);
-        await journalService.AddAsync(CreateEntry(user, LockoutJournalEventType.Locked, lockedDate, "Journalled by a later run; no notice is sent"));
+
+        var entry = CreateEntry(user, LockoutJournalEventType.Locked, lockedDate, "Journalled by a later run with the current policy; no notice is sent");
+        entry.InactiveSince = inactiveSince;
+        entry.PolicyDays = policy.DaysUntilLock;
+
+        await journalService.AddAsync(entry);
     }
 
     protected virtual async Task RecordMissedUnlockAsync(ApplicationUser user, DateTime now)

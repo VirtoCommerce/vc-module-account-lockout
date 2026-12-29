@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Moq;
 using VirtoCommerce.AccountLockout.Core.Models;
@@ -84,7 +85,7 @@ public sealed class UpcomingLockSearchServiceTests : SecurityDatabaseTestsBase
     }
 
     [Fact]
-    public async Task SearchAsync_Should_SkipUser_When_LockDateHasPassed()
+    public async Task SearchAsync_Should_ListPassedLockDateOnlyInNotifyOnlyMode_When_LockDateHasPassed()
     {
         // Arrange
         SetupPolicy(StoreId, Policy(InactivityLockoutMode.NotifyOnly));
@@ -96,7 +97,7 @@ public sealed class UpcomingLockSearchServiceTests : SecurityDatabaseTestsBase
         var result = await SearchAsync(withinDays: 14);
 
         // Assert
-        Assert.Equal("within", Assert.Single(result.Results).UserName);
+        Assert.Equal(["notified", "within"], result.Results.Select(x => x.UserName));
     }
 
     [Fact]

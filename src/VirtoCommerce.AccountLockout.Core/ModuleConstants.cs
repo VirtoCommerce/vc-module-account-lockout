@@ -28,6 +28,7 @@ public static class ModuleConstants
     public static class SkipReasons
     {
         public const string LockoutDisabled = "LockoutDisabled";
+        public const string LockRejected = "LockRejected";
     }
 
     public static class Settings

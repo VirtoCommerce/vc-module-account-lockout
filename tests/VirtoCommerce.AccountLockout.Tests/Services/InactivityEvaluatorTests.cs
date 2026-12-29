@@ -1,4 +1,5 @@
 using System;
+using VirtoCommerce.AccountLockout.Core;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Data.Services;
 using Xunit;
@@ -229,6 +230,36 @@ public class InactivityEvaluatorTests
 
         // Assert
         Assert.True(decision.ClearSkipReason);
+    }
+
+    [Theory]
+    [InlineData(400, false)]
+    [InlineData(10, true)]
+    public void Evaluate_Should_KeepRejectedLockReasonOnlyWhileLockIsDue_When_PlatformRefusedLock(int daysSinceSignIn, bool expected)
+    {
+        // Arrange
+        var state = new UserInactivityState { SkipReason = ModuleConstants.SkipReasons.LockRejected };
+
+        // Act
+        var decision = InactivityEvaluator.Evaluate(User(daysSinceSignIn), state, Policy(), Now);
+
+        // Assert
+        Assert.Equal(expected, decision.ClearSkipReason);
+    }
+
+    [Fact]
+    public void Evaluate_Should_TreatUserAsNotLocked_When_LockoutIsDisabledWithLockoutEnd()
+    {
+        // Arrange
+        var user = User(400, lockoutEnabled: false);
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+        var state = new UserInactivityState { UserId = user.Id, LockedDate = Now.AddDays(-1) };
+
+        // Act
+        var decision = InactivityEvaluator.Evaluate(user, state, Policy(), Now);
+
+        // Assert
+        Assert.Equal(InactivityAction.ReconcileLock, decision.Action);
     }
 
     [Fact]

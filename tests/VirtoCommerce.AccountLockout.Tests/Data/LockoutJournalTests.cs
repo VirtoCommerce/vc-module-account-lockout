@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using VirtoCommerce.AccountLockout.Core.Models;
@@ -38,6 +39,22 @@ public class LockoutJournalTests : DatabaseTestsBase
 
         // Assert
         Assert.Equal([LockoutJournalEventType.Locked, LockoutJournalEventType.WarningSent], result.Results.Select(x => x.EventType));
+    }
+
+    [Fact]
+    public async Task SearchAsync_Should_OrderEntriesOfSameDateById_When_SortIsByDate()
+    {
+        // Arrange
+        await AddAsync("user-1", LockoutJournalEventType.Locked, 1);
+        await AddAsync("user-2", LockoutJournalEventType.Locked, 1);
+        await AddAsync("user-3", LockoutJournalEventType.Locked, 1);
+        var criteria = new LockoutJournalSearchCriteria { Sort = "EventDate:desc", Take = 10 };
+
+        // Act
+        var result = await CreateSearchService().SearchAsync(criteria);
+
+        // Assert
+        Assert.Equal(result.Results.Select(x => x.Id).Order(StringComparer.Ordinal), result.Results.Select(x => x.Id));
     }
 
     [Fact]

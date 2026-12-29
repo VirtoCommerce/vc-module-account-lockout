@@ -95,7 +95,47 @@ public sealed class ModuleTests : IDisposable
         _eventHandlerRegistrar.Verify(x => x.RegisterEventHandler(It.IsAny<IEventHandler<UserLockedForInactivityEvent>>()), Times.Once);
     }
 
-    private void StartModule()
+    [Fact]
+    public void Initialize_Should_TakeScheduleOfRemovedPlatformJob_When_ItWasEnabled()
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+        {
+            ["IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled"] = "true",
+            ["IdentityOptions:Lockout:CronAutoAccountsLockoutJob"] = "0 3 * * *",
+        }).Build();
+
+        try
+        {
+            // Act
+            StartModule(configuration);
+
+            // Assert
+            Assert.Equal("0 3 * * *", General.JobCron.DefaultValue);
+        }
+        finally
+        {
+            General.JobCron.DefaultValue = General.DefaultJobCron;
+        }
+    }
+
+    [Fact]
+    public void Initialize_Should_KeepDefaultSchedule_When_RemovedPlatformJobWasDisabled()
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+        {
+            ["IdentityOptions:Lockout:CronAutoAccountsLockoutJob"] = "0 3 * * *",
+        }).Build();
+
+        // Act
+        StartModule(configuration);
+
+        // Assert
+        Assert.Equal(General.DefaultJobCron, General.JobCron.DefaultValue);
+    }
+
+    private void StartModule(IConfiguration configuration = null)
     {
         var module = new Module
         {
@@ -105,7 +145,7 @@ public sealed class ModuleTests : IDisposable
                 Version = "3.1000.0",
                 PlatformVersion = "3.1124.0",
             }),
-            Configuration = new ConfigurationBuilder().Build(),
+            Configuration = configuration ?? new ConfigurationBuilder().Build(),
         };
 
         var services = new ServiceCollection();

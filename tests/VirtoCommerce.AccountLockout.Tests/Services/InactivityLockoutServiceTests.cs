@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using VirtoCommerce.AccountLockout.Core;
 using VirtoCommerce.AccountLockout.Core.Events;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Core.Services;
@@ -112,13 +113,14 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
-    public async Task LockAsync_Should_RevertMarkAndWriteNoJournal_When_PlatformRefusesLock()
+    public async Task LockAsync_Should_RevertMarkAndJournalSkipWithErrors_When_PlatformRefusesLock()
     {
         // Arrange
         var user = User(400);
         SetupCurrentUser(user);
         _stateService.Setup(x => x.TryMarkLockedAsync(user.Id, Now)).ReturnsAsync(true);
-        _userLockoutService.Setup(x => x.LockAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Failed());
+        _stateService.Setup(x => x.TrySetSkipReasonAsync(user.Id, ModuleConstants.SkipReasons.LockRejected)).ReturnsAsync(true);
+        _userLockoutService.Setup(x => x.LockAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "InvalidEmail" }));
 
         // Act
         var result = await CreateService().LockAsync(user, Policy(), Decision(user), Now);
@@ -126,8 +128,28 @@ public class InactivityLockoutServiceTests
         // Assert
         Assert.False(result);
         _stateService.Verify(x => x.RevertLockAsync(user.Id), Times.Once);
+        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e =>
+            e.EventType == LockoutJournalEventType.Skipped && e.UserId == user.Id && e.Details.Contains("InvalidEmail"))), Times.Once);
         _journalService.VerifyNoOtherCalls();
         _eventPublisher.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task LockAsync_Should_WriteNoJournal_When_PlatformRefusedLockBefore()
+    {
+        // Arrange
+        var user = User(400);
+        SetupCurrentUser(user);
+        _stateService.Setup(x => x.TryMarkLockedAsync(user.Id, Now)).ReturnsAsync(true);
+        _stateService.Setup(x => x.TrySetSkipReasonAsync(user.Id, ModuleConstants.SkipReasons.LockRejected)).ReturnsAsync(false);
+        _userLockoutService.Setup(x => x.LockAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Failed());
+
+        // Act
+        var result = await CreateService().LockAsync(user, Policy(), Decision(user), Now);
+
+        // Assert
+        Assert.False(result);
+        _journalService.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -208,16 +230,16 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
-    public async Task RecordMissingLockAsync_Should_JournalLockAtLockedDateWithoutNotice_When_Called()
+    public async Task RecordMissingLockAsync_Should_JournalLockWithPeriodAtLockedDateWithoutNotice_When_Called()
     {
         // Arrange
         var user = User(400);
 
         // Act
-        await CreateService().RecordMissingLockAsync(user, Now.AddDays(-1));
+        await CreateService().RecordMissingLockAsync(user, Policy(), Now.AddDays(-400), Now.AddDays(-1));
 
         // Assert
-        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Locked && e.UserId == user.Id && e.EventDate == Now.AddDays(-1))), Times.Once);
+        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Locked && e.UserId == user.Id && e.EventDate == Now.AddDays(-1) && e.InactiveSince == Now.AddDays(-400) && e.PolicyDays == Policy().DaysUntilLock)), Times.Once);
         _eventPublisher.VerifyNoOtherCalls();
     }
 

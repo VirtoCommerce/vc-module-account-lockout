@@ -60,12 +60,23 @@ public class InactivityNotificationHandler(
         notification.UserName = user.UserName;
         notification.DaysLeft = daysLeft;
         notification.LockDate = message.LockDate;
-        notification.StoreName = store?.Name;
-        notification.StoreUrl = store?.SecureUrl ?? store?.Url;
-        notification.ContactEmail = store?.AdminEmail ?? store?.Email;
-        notification.LanguageCode = store?.DefaultLanguage;
+        ApplyStore(notification, store);
 
         await notificationSender.ScheduleSendNotificationAsync(notification);
+    }
+
+    protected virtual void ApplyStore(InactivityEmailNotification notification, Store store)
+    {
+        if (store == null)
+        {
+            return;
+        }
+
+        notification.From = store.EmailWithName ?? notification.From;
+        notification.StoreName = store.Name;
+        notification.StoreUrl = store.SecureUrl ?? store.Url;
+        notification.ContactEmail = store.AdminEmail ?? store.Email;
+        notification.LanguageCode = store.DefaultLanguage;
     }
 
     protected virtual async Task<Store> GetStoreAsync(ApplicationUser user)

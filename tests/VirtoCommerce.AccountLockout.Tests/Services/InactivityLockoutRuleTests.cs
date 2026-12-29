@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using VirtoCommerce.AccountLockout.Core.Models;
@@ -41,7 +42,7 @@ public class InactivityLockoutRuleTests
         await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
 
         // Assert
-        _lockoutService.Verify(x => x.RecordMissingLockAsync(user, Now.AddDays(-1)), Times.Once);
+        _lockoutService.Verify(x => x.RecordMissingLockAsync(user, It.IsAny<InactivityPolicy>(), user.LastLoginDate.Value, Now.AddDays(-1)), Times.Once);
     }
 
     [Theory]
@@ -61,7 +62,7 @@ public class InactivityLockoutRuleTests
         await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
 
         // Assert
-        _lockoutService.Verify(x => x.RecordMissingLockAsync(It.IsAny<ApplicationUser>(), It.IsAny<DateTime>()), isRecorded ? Times.Never : Times.Once);
+        _lockoutService.Verify(x => x.RecordMissingLockAsync(It.IsAny<ApplicationUser>(), It.IsAny<InactivityPolicy>(), It.IsAny<DateTime>(), It.IsAny<DateTime>()), isRecorded ? Times.Never : Times.Once);
     }
 
     [Fact]
@@ -122,8 +123,25 @@ public class InactivityLockoutRuleTests
         _lockoutService.Verify(x => x.LockAsync(It.IsAny<ApplicationUser>(), It.IsAny<InactivityPolicy>(), It.IsAny<InactivityDecision>(), It.IsAny<DateTime>()), Times.Never);
     }
 
-    private InactivityLockoutRule CreateRule()
+    [Fact]
+    public async Task ProcessAsync_Should_LogInvalidPolicyOncePerUserTypeAndStore_When_PolicyIsInvalid()
     {
-        return new InactivityLockoutRule(_policyResolver.Object, _stateService.Object, _lockoutService.Object, _journalService.Object, NullLogger<InactivityLockoutRule>.Instance);
+        // Arrange
+        var logger = new Mock<ILogger<InactivityLockoutRule>>();
+        _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(new InactivityPolicy { ValidationError = "Days until lock must be from 1" });
+        var storeUser = User(400);
+        storeUser.StoreId = "store";
+
+        // Act
+        await CreateRule(logger.Object).ProcessAsync([User(400), User(400), storeUser], Now, CancellationToken.None);
+
+        // Assert
+        logger.Verify(x => x.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), null, It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Exactly(2));
+        _lockoutService.VerifyNoOtherCalls();
+    }
+
+    private InactivityLockoutRule CreateRule(ILogger<InactivityLockoutRule> logger = null)
+    {
+        return new InactivityLockoutRule(_policyResolver.Object, _stateService.Object, _lockoutService.Object, _journalService.Object, logger ?? NullLogger<InactivityLockoutRule>.Instance);
     }
 }

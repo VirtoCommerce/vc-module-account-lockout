@@ -7,6 +7,8 @@ namespace VirtoCommerce.AccountLockout.Core.Models;
 
 public class InactivityPolicy
 {
+    public const int MaxDaysUntilLock = 36500;
+
     public string UserType { get; set; }
 
     public string StoreId { get; set; }
@@ -29,9 +31,9 @@ public class InactivityPolicy
     {
         ValidationError = null;
 
-        if (DaysUntilLock <= 0)
+        if (DaysUntilLock is <= 0 or > MaxDaysUntilLock)
         {
-            ValidationError = $"Days until lock must be positive, but is {DaysUntilLock}";
+            ValidationError = $"Days until lock must be from 1 to {MaxDaysUntilLock}, but is {DaysUntilLock}";
         }
         else if (WarningDays.Any(x => x <= 0))
         {

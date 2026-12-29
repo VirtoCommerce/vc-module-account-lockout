@@ -54,7 +54,7 @@ public class InactivityNotificationHandlerTests
         _storeService
             .Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
             .ReturnsAsync((IList<string> ids, string _, bool _) => ids.Contains(StoreId)
-                ? [new Store { Id = StoreId, Name = "B2B", Url = "http://store", SecureUrl = "https://store", AdminEmail = "admin@store", DefaultLanguage = "de-DE" }]
+                ? [new Store { Id = StoreId, Name = "B2B", Url = "http://store", SecureUrl = "https://store", AdminEmail = "admin@store", Email = "shop@store", EmailName = "B2B shop", DefaultLanguage = "de-DE" }]
                 : []);
     }
 
@@ -85,6 +85,7 @@ public class InactivityNotificationHandlerTests
         Assert.Equal("https://store", notification.StoreUrl);
         Assert.Equal("admin@store", notification.ContactEmail);
         Assert.Equal("de-DE", notification.LanguageCode);
+        Assert.Equal("\"B2B shop\" <shop@store>", notification.From);
     }
 
     [Fact]

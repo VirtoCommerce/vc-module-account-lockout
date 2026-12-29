@@ -86,29 +86,30 @@ public class InactivityLockoutRule(
 
     protected virtual async Task RecordMissingLocksAsync(IReadOnlyCollection<ApplicationUser> users, IDictionary<string, UserInactivityState> states, DateTime now)
     {
-        var lockedDates = users
+        var lockedUsers = users
             .Where(x => InactivityEvaluator.IsLocked(x, now))
-            .Select(x => (User: x, LockedDate: states.TryGetValue(x.Id, out var state) ? state.LockedDate : null))
-            .Where(x => x.LockedDate != null)
+            .Select(x => (User: x, State: states.TryGetValue(x.Id, out var state) ? state : null))
+            .Where(x => x.State?.LockedDate != null)
             .ToList();
 
-        if (lockedDates.Count == 0)
+        if (lockedUsers.Count == 0)
         {
             return;
         }
 
-        var lastLockDates = await journalService.GetLastLockDatesAsync(lockedDates.Select(x => x.User.Id));
+        var lastLockDates = await journalService.GetLastLockDatesAsync(lockedUsers.Select(x => x.User.Id));
 
-        foreach (var (user, lockedDate) in lockedDates)
+        foreach (var (user, state) in lockedUsers)
         {
-            if (lastLockDates.TryGetValue(user.Id, out var lastLockDate) && lastLockDate >= lockedDate)
+            if (lastLockDates.TryGetValue(user.Id, out var lastLockDate) && lastLockDate >= state.LockedDate)
             {
                 continue;
             }
 
             try
             {
-                await lockoutService.RecordMissingLockAsync(user, lockedDate.Value);
+                var policy = await policyResolver.ResolveAsync(user.UserType, user.StoreId);
+                await lockoutService.RecordMissingLockAsync(user, policy, InactivityEvaluator.GetInactiveSince(user, state), state.LockedDate.Value);
             }
             catch (Exception ex)
             {

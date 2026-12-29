@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using VirtoCommerce.AccountLockout.Core;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.Platform.Core.Security;
 
@@ -25,11 +26,21 @@ public static class InactivityEvaluator
             return decision;
         }
 
-        if (!policy.IsActive)
+        if (policy.IsActive)
         {
-            return decision;
+            EvaluatePeriod(user, state, policy, now, decision);
         }
 
+        return decision;
+    }
+
+    public static bool IsLocked(ApplicationUser user, DateTime now)
+    {
+        return user.IsLockoutActive(new DateTimeOffset(DateTime.SpecifyKind(now, DateTimeKind.Utc)));
+    }
+
+    private static void EvaluatePeriod(ApplicationUser user, UserInactivityState state, InactivityPolicy policy, DateTime now, InactivityDecision decision)
+    {
         decision.InactiveSince = GetInactiveSince(user, state);
         decision.LockDate = decision.InactiveSince.AddDays(policy.DaysUntilLock);
 
@@ -45,31 +56,39 @@ public static class InactivityEvaluator
         if (!user.LockoutEnabled)
         {
             decision.Action = InactivityAction.Skip;
-            return decision;
+            return;
         }
 
-        decision.ClearSkipReason = state?.SkipReason != null;
+        var isDueForLock = now >= decision.LockDate;
+        decision.ClearSkipReason = IsSkipReasonOutdated(state, isDueForLock);
 
-        if (now >= decision.LockDate)
+        if (isDueForLock)
         {
             decision.Action = policy.Mode == InactivityLockoutMode.Lock ? InactivityAction.Lock : InactivityAction.None;
-            return decision;
+            return;
         }
 
         decision.DaysLeft = daysLeft;
+        SetDueWarning(user, policy, decision);
+    }
 
+    private static bool IsSkipReasonOutdated(UserInactivityState state, bool isDueForLock)
+    {
+        if (state?.SkipReason == null)
+        {
+            return false;
+        }
+
+        return !isDueForLock || state.SkipReason != ModuleConstants.SkipReasons.LockRejected;
+    }
+
+    private static void SetDueWarning(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision)
+    {
         if (!string.IsNullOrEmpty(user.Email) && TryGetDueWarningDay(policy, decision, out var warningDay))
         {
             decision.Action = InactivityAction.Warn;
             decision.WarningDay = warningDay;
         }
-
-        return decision;
-    }
-
-    public static bool IsLocked(ApplicationUser user, DateTime now)
-    {
-        return user.LockoutEnd.HasValue && user.LockoutEnd.Value.UtcDateTime > now;
     }
 
     public static DateTime GetInactiveSince(ApplicationUser user, UserInactivityState state)

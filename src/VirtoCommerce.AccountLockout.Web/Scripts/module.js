@@ -18,7 +18,7 @@ angular.module(moduleName, [])
                                 id: 'accountLockoutLocked',
                                 mode: 'locked',
                                 controller: 'VirtoCommerce.AccountLockout.inactiveUsersListController',
-                                template: 'Modules/$(VirtoCommerce.AccountLockout)/Scripts/blades/inactive-users-list.html',
+                                template: 'Modules/$(VirtoCommerce.AccountLockout)/Scripts/blades/locked-users-list.html',
                                 isClosingDisabled: true,
                             };
                             bladeNavigationService.showBlade(newBlade);

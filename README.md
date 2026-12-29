@@ -17,7 +17,7 @@ Dependencies: Notifications, Store.
 | Setting | Values | Default |
 |---|---|---|
 | Mode | `Off`; `NotifyOnly`: warnings are sent, nothing is locked; `Lock`; for a type the installation added also `Inherit` | `Lock`; `Inherit` for a type the installation added |
-| Days without sign-in until lock | Positive number | Administrator and Manager 90, Customer and "Other user types" 365 |
+| Days without sign-in until lock | From 1 to 36500 | Administrator and Manager 90, Customer and "Other user types" 365 |
 | Warning days | Days before the lock, comma-separated; `none` for no warnings | `7,1` |
 
 The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; its settings appear after a restart. An empty global value of days or warning days of any type takes the value of "Other user types". The store mode `Inherit` takes the global policy; otherwise a store value that was never set takes the global value. A saved store value cannot be emptied again: to return a store to the global policy, set its mode to `Inherit`.
@@ -32,18 +32,18 @@ When `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `true`, `CronAut
 
 ## Job
 
-`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it. A lock that the platform saved but that ended with an error, for example in a handler of `UserChangedEvent`, is journalled and notified as usual. A lock that was not journalled, because the journal entry failed or the process stopped, is journalled by the next run with the date of the lock, without a notice.
+`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. A lock that the platform refuses to save, for example of a user without an e-mail while e-mails must be unique, is skipped with the errors and journalled once; the next runs try again. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it. A lock that the platform saved but that ended with an error, for example in a handler of `UserChangedEvent`, is journalled and notified as usual. A lock that was not journalled, because the journal entry failed or the process stopped, is journalled by the next run with the date of the lock and the days of the current policy, without a notice.
 
 ## Upcoming locks
 
-The list shows every user whose period ends between now and the chosen number of days ahead (30 when no filter is set), whether or not a warning was sent: also users without an e-mail and users whose policy has no warnings. The mode column tells who is locked (`Lock`) and who is only warned (`NotifyOnly`). Users whose policy is `Off` or not valid, users with lockout disabled and users whose lock date has passed are not listed: the job locks such a user at its next run in the mode `Lock`, and in the mode `NotifyOnly` the user stays unlocked.
+The list shows every user whose period ends between now and the chosen number of days ahead (30 when no filter is set), whether or not a warning was sent: also users without an e-mail and users whose policy has no warnings. The mode column tells who is locked (`Lock`) and who is only warned (`NotifyOnly`). In the mode `NotifyOnly` the list also shows users whose lock date has passed: they stay unlocked. Users whose policy is `Off` or not valid, users with lockout disabled and users in the mode `Lock` whose lock date has passed are not listed: the job locks them at its next run.
 
 ## Notifications
 
 | Notification | Recipient |
 |---|---|
 | `StaffInactivityWarningEmailNotification`, `StaffInactivityLockedEmailNotification` | A user without a store |
-| `CustomerInactivityWarningEmailNotification`, `CustomerInactivityLockedEmailNotification` | A user of a store; sent with the templates of that store |
+| `CustomerInactivityWarningEmailNotification`, `CustomerInactivityLockedEmailNotification` | A user of a store; sent with the templates of that store, from the e-mail of the store when it is set |
 
 Template data: `user_name`, `days_left`, `lock_date`, `store_name`, `store_url`, `contact_email`.
 

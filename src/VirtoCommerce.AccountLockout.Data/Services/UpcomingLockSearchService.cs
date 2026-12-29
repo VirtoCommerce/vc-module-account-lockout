@@ -44,11 +44,15 @@ public class UpcomingLockSearchService(
                 continue;
             }
 
-            var earliestInactiveSince = now.AddDays(-policies.Values.Max(x => x.DaysUntilLock));
-            var latestInactiveSince = lockBefore.AddDays(-policies.Values.Min(x => x.DaysUntilLock));
-            var users = await GetInactiveUsersAsync(query, stores.Key, earliestInactiveSince, latestInactiveSince);
+            foreach (var group in policies.GroupBy(x => (x.Value.DaysUntilLock, IncludesOverdue(x.Value))))
+            {
+                var (daysUntilLock, includesOverdue) = group.Key;
+                DateTime? earliestInactiveSince = includesOverdue ? null : now.AddDays(-daysUntilLock);
+                var latestInactiveSince = lockBefore.AddDays(-daysUntilLock);
+                var users = await GetInactiveUsersAsync(query, stores.Key, group.Select(x => x.Key).ToList(), earliestInactiveSince, latestInactiveSince);
 
-            upcomingLocks.AddRange(await GetUpcomingLocksAsync(users, policies, now, lockBefore));
+                upcomingLocks.AddRange(await GetUpcomingLocksAsync(users, policies, now, lockBefore));
+            }
         }
 
         return ToPage(upcomingLocks.OrderBy(x => x.ExpectedLockDate).ThenBy(x => x.UserName), criteria);
@@ -89,16 +93,29 @@ public class UpcomingLockSearchService(
         return query;
     }
 
-    protected virtual async Task<IList<ApplicationUser>> GetInactiveUsersAsync(IQueryable<ApplicationUser> query, string userType, DateTime earliestInactiveSince, DateTime latestInactiveSince)
+    protected static bool IncludesOverdue(InactivityPolicy policy)
     {
-        var unlockedUserIds = await stateService.GetUserIdsUnlockedSinceAsync(earliestInactiveSince);
+        return policy.Mode == InactivityLockoutMode.NotifyOnly;
+    }
 
-        return await query
-            .Where(x => x.UserType == userType
-                && x.CreatedDate <= latestInactiveSince
-                && (x.LastLoginDate == null || x.LastLoginDate <= latestInactiveSince)
-                && (x.CreatedDate >= earliestInactiveSince || x.LastLoginDate >= earliestInactiveSince || unlockedUserIds.Contains(x.Id)))
-            .ToListAsync();
+    protected virtual async Task<IList<ApplicationUser>> GetInactiveUsersAsync(IQueryable<ApplicationUser> query, string userType, IList<string> storeIds,
+        DateTime? earliestInactiveSince, DateTime latestInactiveSince)
+    {
+        var namedStoreIds = storeIds.Where(x => x != string.Empty).ToList();
+        var includesNoStore = namedStoreIds.Count < storeIds.Count;
+
+        query = query
+            .Where(x => x.UserType == userType)
+            .Where(x => namedStoreIds.Contains(x.StoreId) || (includesNoStore && (x.StoreId == null || x.StoreId == string.Empty)))
+            .Where(x => x.CreatedDate <= latestInactiveSince && (x.LastLoginDate == null || x.LastLoginDate <= latestInactiveSince));
+
+        if (earliestInactiveSince is { } earliest)
+        {
+            var unlockedUserIds = await stateService.GetUserIdsUnlockedSinceAsync(earliest);
+            query = query.Where(x => x.CreatedDate >= earliest || x.LastLoginDate >= earliest || unlockedUserIds.Contains(x.Id));
+        }
+
+        return await query.ToListAsync();
     }
 
     protected virtual async Task<IList<InactiveUser>> GetUpcomingLocksAsync(IList<ApplicationUser> users, IDictionary<string, InactivityPolicy> policies, DateTime now, DateTime lockBefore)
@@ -122,7 +139,7 @@ public class UpcomingLockSearchService(
                 inactiveUser.Mode = policy.Mode;
                 inactiveUser.ExpectedLockDate = inactiveUser.InactiveSince.AddDays(policy.DaysUntilLock);
 
-                if (inactiveUser.ExpectedLockDate >= now && inactiveUser.ExpectedLockDate <= lockBefore)
+                if ((inactiveUser.ExpectedLockDate >= now || IncludesOverdue(policy)) && inactiveUser.ExpectedLockDate <= lockBefore)
                 {
                     result.Add(inactiveUser);
                 }

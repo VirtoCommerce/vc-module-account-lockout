@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using VirtoCommerce.AccountLockout.Core.Models;
@@ -11,7 +12,6 @@ namespace VirtoCommerce.AccountLockout.Tests.Data;
 [Trait("Category", "Unit")]
 public class LockedUserSearchServiceTests : SecurityDatabaseTestsBase
 {
-
     [Fact]
     public async Task SearchAsync_Should_ReturnLockedUsersNewestFirst_When_OtherUserIsOnlyWarned()
     {
@@ -28,8 +28,29 @@ public class LockedUserSearchServiceTests : SecurityDatabaseTestsBase
         var result = await CreateService().SearchAsync(new InactiveUserSearchCriteria { Take = 20 });
 
         // Assert
+        Assert.Equal(2, result.TotalCount);
         Assert.Equal([newer.Id, older.Id], result.Results.Select(x => x.UserId));
         Assert.Equal(Now.AddDays(-1), result.Results.First().LockedDate);
+    }
+
+    [Fact]
+    public async Task SearchAsync_Should_ReturnRequestedPage_When_NoFilterIsSet()
+    {
+        // Arrange
+        var stateService = new UserInactivityStateService(CreateRepository);
+        var first = await AddUserAsync();
+        var second = await AddUserAsync();
+        var third = await AddUserAsync();
+        await stateService.TryMarkLockedAsync(first.Id, Now.AddDays(-1));
+        await stateService.TryMarkLockedAsync(second.Id, Now.AddDays(-2));
+        await stateService.TryMarkLockedAsync(third.Id, Now.AddDays(-3));
+
+        // Act
+        var result = await CreateService().SearchAsync(new InactiveUserSearchCriteria { Skip = 1, Take = 1 });
+
+        // Assert
+        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(second.Id, Assert.Single(result.Results).UserId);
     }
 
     [Fact]
@@ -43,6 +64,7 @@ public class LockedUserSearchServiceTests : SecurityDatabaseTestsBase
         await stateService.TryMarkLockedAsync(first.Id, Now.AddDays(-3));
         await stateService.TryMarkLockedAsync(second.Id, Now.AddDays(-2));
         await stateService.TryMarkLockedAsync(other.Id, Now.AddDays(-1));
+        await LockAsync(first, second, other);
 
         // Act
         var result = await CreateService().SearchAsync(new InactiveUserSearchCriteria { StoreId = "store", Skip = 1, Take = 1 });
@@ -61,8 +83,34 @@ public class LockedUserSearchServiceTests : SecurityDatabaseTestsBase
         return SaveUserAsync(user);
     }
 
+    [Fact]
+    public async Task SearchAsync_Should_SkipUserNotLockedInPlatform_When_FilterIsSet()
+    {
+        // Arrange
+        var stateService = new UserInactivityStateService(CreateRepository);
+        var locked = await AddUserAsync("store");
+        var notLocked = await AddUserAsync("store");
+        await stateService.TryMarkLockedAsync(locked.Id, Now.AddDays(-2));
+        await stateService.TryMarkLockedAsync(notLocked.Id, Now.AddDays(-1));
+        await LockAsync(locked);
+
+        // Act
+        var result = await CreateService().SearchAsync(new InactiveUserSearchCriteria { StoreId = "store", Take = 20 });
+
+        // Assert
+        Assert.Equal(locked.Id, Assert.Single(result.Results).UserId);
+    }
+
+    private async Task LockAsync(params ApplicationUser[] users)
+    {
+        foreach (var user in users)
+        {
+            await SetLockoutEndAsync(user.Id, DateTimeOffset.MaxValue);
+        }
+    }
+
     private LockedUserSearchService CreateService()
     {
-        return new LockedUserSearchService(CreateRepository, ScopedFactory.Of(CreateUserManager().Object));
+        return new LockedUserSearchService(CreateRepository, ScopedFactory.Of(CreateUserManager().Object), new TestTimeProvider(Now));
     }
 }

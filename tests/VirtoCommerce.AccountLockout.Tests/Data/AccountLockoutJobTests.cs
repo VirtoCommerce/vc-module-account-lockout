@@ -137,6 +137,8 @@ public class AccountLockoutJobTests : SecurityDatabaseTestsBase
         var entry = Assert.Single(journal.Results);
         Assert.Equal(LockoutJournalEventType.Locked, entry.EventType);
         Assert.Equal(Now.AddDays(-1), entry.EventDate);
+        Assert.Equal(user.LastLoginDate, entry.InactiveSince);
+        Assert.NotNull(entry.PolicyDays);
         _eventPublisher.Verify(x => x.Publish(It.IsAny<UserLockedForInactivityEvent>(), default), Times.Never);
     }
 

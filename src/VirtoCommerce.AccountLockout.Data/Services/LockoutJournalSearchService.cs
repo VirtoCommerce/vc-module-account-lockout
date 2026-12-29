@@ -24,15 +24,13 @@ public class LockoutJournalSearchService(Func<IAccountLockoutRepository> reposit
 
         if (criteria.Take > 0)
         {
-            var sortInfos = criteria.SortInfos;
+            var sortInfos = criteria.SortInfos.IsNullOrEmpty()
+                ? [new SortInfo { SortColumn = nameof(LockoutJournalEntryEntity.EventDate), SortDirection = SortDirection.Descending }]
+                : criteria.SortInfos.ToList();
 
-            if (sortInfos.IsNullOrEmpty())
+            if (!sortInfos.Any(x => x.SortColumn.EqualsIgnoreCase(nameof(LockoutJournalEntryEntity.Id))))
             {
-                sortInfos =
-                [
-                    new SortInfo { SortColumn = nameof(LockoutJournalEntryEntity.EventDate), SortDirection = SortDirection.Descending },
-                    new SortInfo { SortColumn = nameof(LockoutJournalEntryEntity.Id) },
-                ];
+                sortInfos.Add(new SortInfo { SortColumn = nameof(LockoutJournalEntryEntity.Id) });
             }
 
             var entities = await query.OrderBySortInfos(sortInfos).Skip(criteria.Skip).Take(criteria.Take).ToListAsync();

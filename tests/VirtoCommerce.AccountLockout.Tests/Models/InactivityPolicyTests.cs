@@ -55,7 +55,8 @@ public class InactivityPolicyTests
     [InlineData(0, new int[0])]
     [InlineData(7, new[] { 7 })]
     [InlineData(90, new[] { 0 })]
-    public void Validate_Should_RejectPolicy_When_ValuesContradictEachOther(int days, int[] warningDays)
+    [InlineData(InactivityPolicy.MaxDaysUntilLock + 1, new int[0])]
+    public void Validate_Should_RejectPolicy_When_ValuesAreOutOfRangeOrContradictEachOther(int days, int[] warningDays)
     {
         // Arrange
         var policy = new InactivityPolicy { DaysUntilLock = days, WarningDays = warningDays };

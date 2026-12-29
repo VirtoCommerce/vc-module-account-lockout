@@ -52,10 +52,8 @@ public class PlatformUserChangedEventHandler(
 
     protected static bool IsUnlock(GenericChangedEntry<ApplicationUser> entry, DateTime now)
     {
-        return entry.EntryState == EntryState.Modified
-            && entry.OldEntry != null
-            && entry.NewEntry != null
-            && InactivityEvaluator.IsLocked(entry.OldEntry, now)
-            && !InactivityEvaluator.IsLocked(entry.NewEntry, now);
+        return entry is { EntryState: EntryState.Modified, OldEntry: { } oldUser, NewEntry: { } newUser }
+            && InactivityEvaluator.IsLocked(oldUser, now)
+            && !InactivityEvaluator.IsLocked(newUser, now);
     }
 }

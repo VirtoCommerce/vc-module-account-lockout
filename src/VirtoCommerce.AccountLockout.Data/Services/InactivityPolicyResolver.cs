@@ -17,17 +17,7 @@ public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactiv
     public virtual async Task<InactivityPolicy> ResolveAsync(string userType, string storeId)
     {
         var policyName = policySettings.HasUserType(userType) ? userType : Inactivity.DefaultPolicyName;
-        var values = await GetGlobalValuesAsync(policyName);
-        var inheritsDefaultPolicy = policyName != Inactivity.DefaultPolicyName && values.InheritsMode;
-
-        if (inheritsDefaultPolicy)
-        {
-            values = await GetGlobalValuesAsync(Inactivity.DefaultPolicyName);
-        }
-        else if (values.HasEmptyValue)
-        {
-            values = values.FillFrom(await GetGlobalValuesAsync(Inactivity.DefaultPolicyName));
-        }
+        var (values, inheritsDefaultPolicy) = await GetGlobalPolicyValuesAsync(policyName);
 
         var policy = AbstractTypeFactory<InactivityPolicy>.TryCreateInstance();
         policy.UserType = userType;
@@ -35,12 +25,7 @@ public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactiv
 
         if (!string.IsNullOrEmpty(storeId))
         {
-            var storeValues = await GetStoreValuesAsync(policyName, storeId);
-
-            if (storeValues.InheritsMode && inheritsDefaultPolicy)
-            {
-                storeValues = await GetStoreValuesAsync(Inactivity.DefaultPolicyName, storeId);
-            }
+            var storeValues = await GetStorePolicyValuesAsync(policyName, inheritsDefaultPolicy, storeId);
 
             if (!storeValues.InheritsMode)
             {
@@ -81,6 +66,32 @@ public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactiv
 
         policy.WarningDays = warningDays;
         policy.Validate();
+    }
+
+    protected virtual async Task<(PolicyValues Values, bool InheritsDefaultPolicy)> GetGlobalPolicyValuesAsync(string policyName)
+    {
+        var values = await GetGlobalValuesAsync(policyName);
+
+        if (policyName != Inactivity.DefaultPolicyName && values.InheritsMode)
+        {
+            return (await GetGlobalValuesAsync(Inactivity.DefaultPolicyName), true);
+        }
+
+        if (values.HasEmptyValue)
+        {
+            values = values.FillFrom(await GetGlobalValuesAsync(Inactivity.DefaultPolicyName));
+        }
+
+        return (values, false);
+    }
+
+    protected virtual async Task<PolicyValues> GetStorePolicyValuesAsync(string policyName, bool inheritsDefaultPolicy, string storeId)
+    {
+        var values = await GetStoreValuesAsync(policyName, storeId);
+
+        return values.InheritsMode && inheritsDefaultPolicy
+            ? await GetStoreValuesAsync(Inactivity.DefaultPolicyName, storeId)
+            : values;
     }
 
     protected virtual Task<PolicyValues> GetGlobalValuesAsync(string policyName)
