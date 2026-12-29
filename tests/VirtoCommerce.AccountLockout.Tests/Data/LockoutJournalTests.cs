@@ -88,6 +88,25 @@ public class LockoutJournalTests : DatabaseTestsBase
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public async Task GetLastLockDatesAsync_Should_ReturnLatestLockOfEachUser_When_UsersHaveSeveralEvents()
+    {
+        // Arrange
+        await AddAsync("user-1", LockoutJournalEventType.Locked, 5);
+        await AddAsync("user-1", LockoutJournalEventType.Locked, 2);
+        await AddAsync("user-1", LockoutJournalEventType.Unlocked, 1);
+        await AddAsync("user-2", LockoutJournalEventType.WarningSent, 1);
+        await AddAsync("user-3", LockoutJournalEventType.Locked, 0);
+
+        // Act
+        var result = await new LockoutJournalService(CreateRepository).GetLastLockDatesAsync(["user-1", "user-2"]);
+
+        // Assert
+        var lastLockDate = Assert.Single(result);
+        Assert.Equal("user-1", lastLockDate.Key);
+        Assert.Equal(Now.AddDays(-2), lastLockDate.Value);
+    }
+
     private Task AddAsync(string userId, LockoutJournalEventType eventType, int daysAgo)
     {
         return new LockoutJournalService(CreateRepository).AddAsync(Entry(userId, eventType, daysAgo));
