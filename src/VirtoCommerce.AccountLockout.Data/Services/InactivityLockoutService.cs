@@ -183,6 +183,14 @@ public class InactivityLockoutService(
         }
     }
 
+    public virtual async Task RecordMissingLockAsync(ApplicationUser user, DateTime lockedDate)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        logger.LogWarning("Account lockout: the lock of user {UserId} was not journalled; the entry is added without a notice", user.Id);
+        await journalService.AddAsync(CreateEntry(user, LockoutJournalEventType.Locked, lockedDate, "Journalled by a later run; no notice is sent"));
+    }
+
     protected virtual async Task RecordMissedUnlockAsync(ApplicationUser user, DateTime now)
     {
         if (await stateService.TryMarkUnlockedAsync(user.Id, now))

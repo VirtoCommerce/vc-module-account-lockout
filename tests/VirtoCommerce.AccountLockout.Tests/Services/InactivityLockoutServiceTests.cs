@@ -208,6 +208,20 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
+    public async Task RecordMissingLockAsync_Should_JournalLockAtLockedDateWithoutNotice_When_Called()
+    {
+        // Arrange
+        var user = User(400);
+
+        // Act
+        await CreateService().RecordMissingLockAsync(user, Now.AddDays(-1));
+
+        // Assert
+        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Locked && e.UserId == user.Id && e.EventDate == Now.AddDays(-1))), Times.Once);
+        _eventPublisher.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task LockAsync_Should_KeepLock_When_LockedEventFails()
     {
         // Arrange

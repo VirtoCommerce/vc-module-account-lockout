@@ -120,6 +120,26 @@ public class AccountLockoutJobTests : SecurityDatabaseTestsBase
         _userLockoutService.Verify(x => x.LockAsync(It.IsAny<ApplicationUser>()), Times.Exactly(AccountLockoutJob.PageSize + 1));
     }
 
+    [Fact]
+    public async Task Execute_Should_JournalLockOnceWithoutNotice_When_LockWasNotJournalled()
+    {
+        // Arrange
+        var user = await AddUserAsync(400);
+        await LockAsync(user);
+        await new UserInactivityStateService(CreateRepository).TryMarkLockedAsync(user.Id, Now.AddDays(-1));
+
+        // Act
+        await CreateJob().Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+        await CreateJob().Execute(new AccountLockoutJobPayload(), Mock.Of<IJobExecutionContext>(), TestContext.Current.CancellationToken);
+
+        // Assert
+        var journal = await new LockoutJournalSearchService(CreateRepository).SearchAsync(new LockoutJournalSearchCriteria { UserId = user.Id, Take = 10 });
+        var entry = Assert.Single(journal.Results);
+        Assert.Equal(LockoutJournalEventType.Locked, entry.EventType);
+        Assert.Equal(Now.AddDays(-1), entry.EventDate);
+        _eventPublisher.Verify(x => x.Publish(It.IsAny<UserLockedForInactivityEvent>(), default), Times.Never);
+    }
+
     private async Task<ApplicationUser> AddUserAsync(int daysSinceSignIn)
     {
         var user = User(daysSinceSignIn);
@@ -148,7 +168,7 @@ public class AccountLockoutJobTests : SecurityDatabaseTestsBase
             ScopedFactory.Of(_userManager.Object),
             ScopedFactory.Of(_userLockoutService.Object),
             NullLogger<InactivityLockoutService>.Instance);
-        var rule = new InactivityLockoutRule(CreatePolicyResolver(), stateService, lockoutService, NullLogger<InactivityLockoutRule>.Instance);
+        var rule = new InactivityLockoutRule(CreatePolicyResolver(), stateService, lockoutService, new LockoutJournalService(CreateRepository), NullLogger<InactivityLockoutRule>.Instance);
 
         return new AccountLockoutJob(ScopedFactory.Of(_userManager.Object), [rule], _distributedLock.Object, new TestTimeProvider(Now), NullLogger<AccountLockoutJob>.Instance);
     }

@@ -19,12 +19,49 @@ public class InactivityLockoutRuleTests
     private readonly Mock<IInactivityPolicyResolver> _policyResolver = new();
     private readonly Mock<IUserInactivityStateService> _stateService = new();
     private readonly Mock<IInactivityLockoutService> _lockoutService = new();
+    private readonly Mock<ILockoutJournalService> _journalService = new();
     private readonly Dictionary<string, UserInactivityState> _states = [];
 
     public InactivityLockoutRuleTests()
     {
         _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(Policy());
         _stateService.Setup(x => x.GetByUserIdsAsync(It.IsAny<IEnumerable<string>>())).ReturnsAsync(_states);
+        _journalService.Setup(x => x.GetLastLockDatesAsync(It.IsAny<IEnumerable<string>>())).ReturnsAsync(new Dictionary<string, DateTime>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_RecordMissingLock_When_LockedUserHasNoLockInJournal()
+    {
+        // Arrange
+        var user = User(400);
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+        _states[user.Id] = new UserInactivityState { UserId = user.Id, LockedDate = Now.AddDays(-1) };
+
+        // Act
+        await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
+
+        // Assert
+        _lockoutService.Verify(x => x.RecordMissingLockAsync(user, Now.AddDays(-1)), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(-10, false)]
+    public async Task ProcessAsync_Should_RecordMissingLockOnlyForNewerMark_When_JournalHasLock(int journalDaysAgo, bool isRecorded)
+    {
+        // Arrange
+        var user = User(400);
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+        _states[user.Id] = new UserInactivityState { UserId = user.Id, LockedDate = Now.AddDays(-1) };
+        _journalService
+            .Setup(x => x.GetLastLockDatesAsync(It.IsAny<IEnumerable<string>>()))
+            .ReturnsAsync(new Dictionary<string, DateTime> { [user.Id] = Now.AddDays(journalDaysAgo) });
+
+        // Act
+        await CreateRule().ProcessAsync([user], Now, CancellationToken.None);
+
+        // Assert
+        _lockoutService.Verify(x => x.RecordMissingLockAsync(It.IsAny<ApplicationUser>(), It.IsAny<DateTime>()), isRecorded ? Times.Never : Times.Once);
     }
 
     [Fact]
@@ -87,6 +124,6 @@ public class InactivityLockoutRuleTests
 
     private InactivityLockoutRule CreateRule()
     {
-        return new InactivityLockoutRule(_policyResolver.Object, _stateService.Object, _lockoutService.Object, NullLogger<InactivityLockoutRule>.Instance);
+        return new InactivityLockoutRule(_policyResolver.Object, _stateService.Object, _lockoutService.Object, _journalService.Object, NullLogger<InactivityLockoutRule>.Instance);
     }
 }

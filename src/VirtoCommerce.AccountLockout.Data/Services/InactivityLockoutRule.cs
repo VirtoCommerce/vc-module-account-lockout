@@ -15,6 +15,7 @@ public class InactivityLockoutRule(
     IInactivityPolicyResolver policyResolver,
     IUserInactivityStateService stateService,
     IInactivityLockoutService lockoutService,
+    ILockoutJournalService journalService,
     ILogger<InactivityLockoutRule> logger)
     : ILockoutRule
 {
@@ -30,6 +31,7 @@ public class InactivityLockoutRule(
         }
 
         var states = await stateService.GetByUserIdsAsync(users.Select(x => x.Id));
+        await RecordMissingLocksAsync(users, states, now);
 
         foreach (var user in users)
         {
@@ -79,6 +81,39 @@ public class InactivityLockoutRule(
             case InactivityAction.ReconcileLock:
                 await lockoutService.ReconcileLockAsync(user, state.LockedDate.Value, now);
                 break;
+        }
+    }
+
+    protected virtual async Task RecordMissingLocksAsync(IReadOnlyCollection<ApplicationUser> users, IDictionary<string, UserInactivityState> states, DateTime now)
+    {
+        var lockedDates = users
+            .Where(x => InactivityEvaluator.IsLocked(x, now))
+            .Select(x => (User: x, LockedDate: states.TryGetValue(x.Id, out var state) ? state.LockedDate : null))
+            .Where(x => x.LockedDate != null)
+            .ToList();
+
+        if (lockedDates.Count == 0)
+        {
+            return;
+        }
+
+        var lastLockDates = await journalService.GetLastLockDatesAsync(lockedDates.Select(x => x.User.Id));
+
+        foreach (var (user, lockedDate) in lockedDates)
+        {
+            if (lastLockDates.TryGetValue(user.Id, out var lastLockDate) && lastLockDate >= lockedDate)
+            {
+                continue;
+            }
+
+            try
+            {
+                await lockoutService.RecordMissingLockAsync(user, lockedDate.Value);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Account lockout: failed to journal the lock of user {UserId}", user.Id);
+            }
         }
     }
 

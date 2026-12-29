@@ -32,7 +32,7 @@ When `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `true`, `CronAut
 
 ## Job
 
-`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it. A lock that the platform saved but that ended with an error, for example in a handler of `UserChangedEvent`, is journalled and notified as usual.
+`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it. A lock that the platform saved but that ended with an error, for example in a handler of `UserChangedEvent`, is journalled and notified as usual. A lock that was not journalled, because the journal entry failed or the process stopped, is journalled by the next run with the date of the lock, without a notice.
 
 ## Upcoming locks
 

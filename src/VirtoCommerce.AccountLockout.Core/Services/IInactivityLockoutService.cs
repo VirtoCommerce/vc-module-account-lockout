@@ -16,4 +16,6 @@ public interface IInactivityLockoutService
     Task RecordUnlockAsync(ApplicationUser user, string initiator, DateTime now);
 
     Task ReconcileLockAsync(ApplicationUser user, DateTime lockedDate, DateTime now);
+
+    Task RecordMissingLockAsync(ApplicationUser user, DateTime lockedDate);
 }
