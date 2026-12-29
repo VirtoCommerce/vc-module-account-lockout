@@ -49,5 +49,9 @@ export function useUserDetails() {
     });
   }
 
-  return { activeUserId, openUser };
+  function openUserOfRow(event: { data: { userId: string } }) {
+    openUser(event.data.userId);
+  }
+
+  return { activeUserId, openUserOfRow };
 }

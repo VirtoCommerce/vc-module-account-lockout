@@ -20,7 +20,7 @@
       :active-item-id="activeUserId"
       :global-filters="globalFilters"
       :empty-state="{ icon: 'lucide-scroll-text', title: $t('ACCOUNT_LOCKOUT.JOURNAL.EMPTY') }"
-      @row-click="(e: { data: LockoutJournalEntry }) => openUser(e.data.userId)"
+      @row-click="openUserOfRow"
       @pagination-click="pagination.goToPage"
       @filter="onFilter"
     >
@@ -69,7 +69,7 @@ const { userFilters } = useUserFilterOptions();
 
 const items = ref<LockoutJournalEntry[]>([]);
 const totalCount = ref(0);
-const { activeUserId, openUser } = useUserDetails();
+const { activeUserId, openUserOfRow } = useUserDetails();
 const filters = ref<{ eventTypes?: LockoutJournalEventType[]; userType?: string; storeId?: string }>({});
 
 const { sortField, sortOrder, sortExpression } = useDataTableSort({

@@ -11,7 +11,7 @@ angular.module('VirtoCommerce.AccountLockout')
             $scope.isUpcoming = isUpcoming;
             $scope.uiGridConstants = uiGridHelper.uiGridConstants;
 
-            var filter = $scope.filter = { lockWithinDays: isUpcoming ? 7 : undefined };
+            var filter = $scope.filter = { lockWithinDays: isUpcoming ? 30 : undefined };
 
             filter.criteriaChanged = function () {
                 if ($scope.pageSettings.currentPage > 1) {

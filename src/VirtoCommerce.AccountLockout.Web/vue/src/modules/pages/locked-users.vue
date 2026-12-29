@@ -16,7 +16,7 @@
       :show-all-columns="!activeUserId"
       :global-filters="globalFilters"
       :empty-state="{ icon: 'lucide-user-lock', title: $t('ACCOUNT_LOCKOUT.LOCKED.EMPTY') }"
-      @row-click="(e: { data: InactiveUser }) => openUser(e.data.userId)"
+      @row-click="openUserOfRow"
       @pagination-click="pagination.goToPage"
       @filter="onFilter"
     >
@@ -35,7 +35,7 @@ import { useBlade, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade, VcColumn, VcDataTable } from "@vc-shell/framework/ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { accountLockoutApi, type InactiveUser } from "../api";
+import { accountLockoutApi } from "../api";
 import { firstValue, useUserFilterOptions } from "../filters";
 import { useInactiveUsers, useUserDetails } from "../users";
 
@@ -57,7 +57,7 @@ const { t } = useI18n({ useScope: "global" });
 const { openBlade } = useBlade();
 const { userFilters } = useUserFilterOptions();
 const { items, totalCount, pagination, loading, load, applyCriteria } = useInactiveUsers(STATE_KEY, accountLockoutApi.searchLocked);
-const { activeUserId, openUser } = useUserDetails();
+const { activeUserId, openUserOfRow } = useUserDetails();
 
 const globalFilters = computed(() => userFilters(t));
 

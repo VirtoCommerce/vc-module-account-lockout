@@ -189,6 +189,25 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
+    public async Task LockAsync_Should_KeepLockAndSendNotice_When_JournalEntryFails()
+    {
+        // Arrange
+        var user = User(400);
+        SetupCurrentUser(user);
+        _stateService.Setup(x => x.TryMarkLockedAsync(user.Id, Now)).ReturnsAsync(true);
+        _userLockoutService.Setup(x => x.LockAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+        _journalService.Setup(x => x.AddAsync(It.IsAny<LockoutJournalEntry>())).ThrowsAsync(new InvalidOperationException());
+
+        // Act
+        var result = await CreateService().LockAsync(user, Policy(), Decision(user), Now);
+
+        // Assert
+        Assert.True(result);
+        _stateService.Verify(x => x.RevertLockAsync(It.IsAny<string>()), Times.Never);
+        _eventPublisher.Verify(x => x.Publish(It.IsAny<UserLockedForInactivityEvent>(), default), Times.Once);
+    }
+
+    [Fact]
     public async Task LockAsync_Should_KeepLock_When_LockedEventFails()
     {
         // Arrange

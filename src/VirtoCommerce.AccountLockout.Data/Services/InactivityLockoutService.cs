@@ -122,7 +122,14 @@ public class InactivityLockoutService(
             details += "; the user has no e-mail, no notification is sent";
         }
 
-        await journalService.AddAsync(CreateEntry(currentUser, policy, decision, LockoutJournalEventType.Locked, now, details));
+        try
+        {
+            await journalService.AddAsync(CreateEntry(currentUser, policy, decision, LockoutJournalEventType.Locked, now, details));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Account lockout: user {UserId} is locked, but the journal entry failed", user.Id);
+        }
 
         try
         {

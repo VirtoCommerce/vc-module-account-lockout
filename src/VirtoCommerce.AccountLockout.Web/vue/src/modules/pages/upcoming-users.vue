@@ -16,7 +16,7 @@
       :show-all-columns="!activeUserId"
       :global-filters="globalFilters"
       :empty-state="{ icon: 'lucide-hourglass', title: $t('ACCOUNT_LOCKOUT.UPCOMING.EMPTY') }"
-      @row-click="(e: { data: InactiveUser }) => openUser(e.data.userId)"
+      @row-click="openUserOfRow"
       @pagination-click="pagination.goToPage"
       @filter="onFilter"
     >
@@ -36,7 +36,7 @@ import type { IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade, VcColumn, VcDataTable } from "@vc-shell/framework/ui";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { accountLockoutApi, type InactiveUser } from "../api";
+import { accountLockoutApi } from "../api";
 import { firstValue, useUserFilterOptions } from "../filters";
 import { useInactiveUsers, useUserDetails } from "../users";
 
@@ -51,7 +51,7 @@ const WITHIN_DAYS = [1, 3, 7, 14, 30];
 const { t } = useI18n({ useScope: "global" });
 const { userFilters } = useUserFilterOptions();
 const { items, totalCount, pagination, loading, load, applyCriteria } = useInactiveUsers(STATE_KEY, accountLockoutApi.searchUpcoming);
-const { activeUserId, openUser } = useUserDetails();
+const { activeUserId, openUserOfRow } = useUserDetails();
 
 const globalFilters = computed(() => [
   {
