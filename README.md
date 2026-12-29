@@ -20,7 +20,7 @@ Dependencies: Notifications, Store.
 | Days without sign-in until lock | From 1 to 36500 | Administrator and Manager 90, Customer and "Other user types" 365 |
 | Warning days | Days before the lock, comma-separated; `none` for no warnings | `7,1` |
 
-The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; its settings appear after a restart. An empty global value of days or warning days of any type takes the value of "Other user types". The store mode `Inherit` takes the global policy; otherwise a store value that was never set takes the global value. A saved store value cannot be emptied again: to return a store to the global policy, set its mode to `Inherit`.
+The policy settings are registered at start-up for every account type, globally (Settings > Account Lockout) and per store (store settings). A type the installation adds takes the policy "Other user types" until its own mode is set, also the one of the store; its settings appear after a restart. A type the installation adds has no defaults of days and warning days: an empty global value takes the value of "Other user types". A built-in type takes its own default in place of an empty value. The store mode `Inherit` takes the global policy; otherwise a store value that was never set takes the global value. A saved store value cannot be emptied again: to return a store to the global policy, set its mode to `Inherit`.
 
 The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock by an administrator. A policy whose warning days are not smaller than the days until lock is not applied: the job passes its users over and writes this to the log.
 
@@ -47,11 +47,13 @@ The list shows every user whose period ends between now and the chosen number of
 
 Template data: `user_name`, `days_left`, `lock_date`, `store_name`, `store_url`, `contact_email`.
 
+A notification switched off in the notifications module is not sent, but the job still marks the warning day and journals `WarningSent`: switching it on again does not resend a warning of a day that passed.
+
 ## Web API
 
 | Endpoint | Content |
 |---|---|
-| `POST api/account-lockout/locked/search` | Users locked for inactivity; `mode` is empty |
+| `POST api/account-lockout/locked/search` | Users locked for inactivity and still locked in the platform; `mode` is empty |
 | `POST api/account-lockout/upcoming/search` | Users whose period ends between now and `lockWithinDays` days ahead (30 by default), with the lock date and the mode |
 | `POST api/account-lockout/journal/search` | Journal of warnings, locks, unlocks and skipped users |
 | `GET api/account-lockout/users/{userId}/policy` | The policy that applies to a user |

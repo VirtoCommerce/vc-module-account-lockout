@@ -118,7 +118,7 @@ public class InactivityPolicySettings : IInactivityPolicySettings
         yield return new SettingDescriptor
         {
             Name = Inactivity.StoreDaysUntilLockName(userType),
-            DisplayName = $"{title}: days without sign-in until lock in this store; the global value until set",
+            DisplayName = $"{title}: days without sign-in until lock in this store; applies when the mode in this store is not Inherit, empty: the global value",
             GroupName = groupName,
             ValueType = SettingValueType.PositiveInteger,
         };
@@ -126,7 +126,7 @@ public class InactivityPolicySettings : IInactivityPolicySettings
         yield return new SettingDescriptor
         {
             Name = Inactivity.StoreWarningDaysName(userType),
-            DisplayName = $"{title}: warning days before lock in this store, comma-separated, or \"none\"; the global value until set",
+            DisplayName = $"{title}: warning days before lock in this store, comma-separated, or \"none\"; applies when the mode in this store is not Inherit, empty: the global value",
             GroupName = groupName,
             ValueType = SettingValueType.ShortText,
         };

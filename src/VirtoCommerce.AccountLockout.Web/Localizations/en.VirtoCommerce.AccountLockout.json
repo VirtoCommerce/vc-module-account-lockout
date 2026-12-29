@@ -126,11 +126,11 @@
             },
             "DaysUntilLock": {
               "title": "Administrator: days without sign-in until lock in this store",
-              "description": "Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             },
             "WarningDays": {
               "title": "Administrator: warning days in this store",
-              "description": "Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             }
           },
           "Manager": {
@@ -140,11 +140,11 @@
             },
             "DaysUntilLock": {
               "title": "Manager: days without sign-in until lock in this store",
-              "description": "Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             },
             "WarningDays": {
               "title": "Manager: warning days in this store",
-              "description": "Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             }
           },
           "Customer": {
@@ -154,11 +154,11 @@
             },
             "DaysUntilLock": {
               "title": "Customer: days without sign-in until lock in this store",
-              "description": "Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             },
             "WarningDays": {
               "title": "Customer: warning days in this store",
-              "description": "Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             }
           },
           "DefaultPolicy": {
@@ -168,11 +168,11 @@
             },
             "DaysUntilLock": {
               "title": "Other user types: days without sign-in until lock in this store",
-              "description": "Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             },
             "WarningDays": {
               "title": "Other user types: warning days in this store",
-              "description": "Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
             }
           }
         }

@@ -27,7 +27,7 @@ public class LockedUserSearchService(
             ? await GetPageAsync(criteria)
             : await GetFilteredPageAsync(criteria);
 
-        var users = await GetUsersAsync(states.Select(x => x.UserId).ToList());
+        var users = await GetLockedUsersAsync(states.Select(x => x.UserId).ToList());
 
         var result = AbstractTypeFactory<InactiveUserSearchResult>.TryCreateInstance();
         result.TotalCount = totalCount;
@@ -68,9 +68,8 @@ public class LockedUserSearchService(
 
     protected virtual async Task<ISet<string>> GetLockedUserIdsAsync(InactiveUserSearchCriteria criteria)
     {
-        var currentTime = timeProvider.GetUtcNow();
         using var userManager = userManagerFactory.Create();
-        var query = userManager.Value.Users.AsNoTracking().Where(x => x.LockoutEnabled && x.LockoutEnd > currentTime);
+        var query = GetLockedUsers(userManager.Value.Users);
 
         if (!string.IsNullOrEmpty(criteria.StoreId))
         {
@@ -85,11 +84,18 @@ public class LockedUserSearchService(
         return (await query.Select(x => x.Id).ToListAsync()).ToHashSet();
     }
 
-    protected virtual async Task<IDictionary<string, ApplicationUser>> GetUsersAsync(IList<string> userIds)
+    protected virtual async Task<IDictionary<string, ApplicationUser>> GetLockedUsersAsync(IList<string> userIds)
     {
         using var userManager = userManagerFactory.Create();
 
-        return await userManager.Value.Users.AsNoTracking().Where(x => userIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
+        return await GetLockedUsers(userManager.Value.Users).Where(x => userIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
+    }
+
+    protected virtual IQueryable<ApplicationUser> GetLockedUsers(IQueryable<ApplicationUser> users)
+    {
+        var currentTime = timeProvider.GetUtcNow();
+
+        return users.AsNoTracking().Where(x => x.LockoutEnabled && x.LockoutEnd > currentTime);
     }
 
     private static UserInactivityState ToModel(UserInactivityStateEntity entity)
