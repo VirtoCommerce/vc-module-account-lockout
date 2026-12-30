@@ -104,11 +104,9 @@ public class UpcomingLockSearchService(
 
     protected virtual IQueryable<ApplicationUser> FilterByUserType(IQueryable<ApplicationUser> query, IList<string> userTypes, bool includesAdministrators)
     {
-        var namedUserTypes = userTypes.Where(x => !string.IsNullOrEmpty(x)).ToList();
-        var includesNoUserType = namedUserTypes.Count < userTypes.Count;
+        var userTypeNames = userTypes.Select(x => x ?? string.Empty).ToList();
 
-        return query.Where(x => (includesAdministrators && x.IsAdministrator)
-            || (!x.IsAdministrator && (namedUserTypes.Contains(x.UserType) || (includesNoUserType && (x.UserType == null || x.UserType == string.Empty)))));
+        return query.Where(x => x.IsAdministrator ? includesAdministrators : userTypeNames.Contains(x.UserType ?? string.Empty));
     }
 
     protected virtual async Task<IList<ApplicationUser>> GetInactiveUsersAsync(IQueryable<ApplicationUser> query, IList<string> storeIds,

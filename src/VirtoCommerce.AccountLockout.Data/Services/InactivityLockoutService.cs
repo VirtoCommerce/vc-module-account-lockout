@@ -86,15 +86,8 @@ public class InactivityLockoutService(
         {
             currentUser = await FindUserAsync(user.Id);
 
-            if (currentUser == null)
+            if (await ReleaseLockMarkIfNotDueAsync(user, currentUser, now))
             {
-                await stateService.DeleteAsync(user.Id);
-                return false;
-            }
-
-            if (!IsStillDueForLock(user, currentUser, now))
-            {
-                await stateService.RevertLockAsync(user.Id);
                 return false;
             }
 
@@ -277,6 +270,23 @@ public class InactivityLockoutService(
     protected static bool IsLockedWithLiveSessions(IdentityResult result)
     {
         return result.Errors.Any(x => x.Code == CommonErrorDescriber.SessionsNotTerminatedCode);
+    }
+
+    protected virtual async Task<bool> ReleaseLockMarkIfNotDueAsync(ApplicationUser evaluatedUser, ApplicationUser currentUser, DateTime now)
+    {
+        if (currentUser == null)
+        {
+            await stateService.DeleteAsync(evaluatedUser.Id);
+            return true;
+        }
+
+        if (!IsStillDueForLock(evaluatedUser, currentUser, now))
+        {
+            await stateService.RevertLockAsync(evaluatedUser.Id);
+            return true;
+        }
+
+        return false;
     }
 
     protected virtual bool IsStillDueForLock(ApplicationUser evaluatedUser, ApplicationUser currentUser, DateTime now)
