@@ -1,0 +1,36 @@
+<div class="blade-static">
+    <div class="form-group" style="display: flex; gap: 8px;">
+        <div class="form-input" style="flex: 1;">
+            <input placeholder="{{'account-lockout.labels.user-type' | translate}}" ng-model="filter.userType" ng-keyup="$event.which === 13 && filter.criteriaChanged()" />
+        </div>
+        <div class="form-input" style="flex: 1;">
+            <input placeholder="{{'account-lockout.labels.store-id' | translate}}" ng-model="filter.storeId" ng-keyup="$event.which === 13 && filter.criteriaChanged()" />
+        </div>
+        <button class="btn" ng-click="filter.criteriaChanged()">{{'account-lockout.labels.apply' | translate}}</button>
+    </div>
+</div>
+<div class="blade-static __bottom" ng-if="pageSettings.itemsPerPageCount < pageSettings.totalItems" ng-include="'pagerTemplate.html'"></div>
+<div class="blade-content __large-wide">
+    <div class="blade-inner">
+        <div class="inner-block" ng-init="setGridOptions({
+                 rowTemplate: 'account-lockout-user.row.html',
+                 enableSorting: false,
+                 columnDefs: [
+                    { name: 'userName', displayName: 'account-lockout.labels.user-name' },
+                    { name: 'email', displayName: 'account-lockout.labels.email' },
+                    { name: 'userType', displayName: 'account-lockout.labels.user-type', width: 120 },
+                    { name: 'storeId', displayName: 'account-lockout.labels.store-id', width: 140 },
+                    { name: 'inactiveSince', displayName: 'account-lockout.labels.inactive-since', cellFilter: 'date:\'mediumDate\'', width: 130 },
+                    { name: 'lockedDate', displayName: 'account-lockout.labels.locked-date', cellFilter: 'date:\'mediumDate\'', width: 130 }
+                 ]})">
+            <div class="table-wrapper" ng-if="blade.currentEntities.length">
+                <div ui-grid="gridOptions" ui-grid-auto-resize ui-grid-save-state ui-grid-resize-columns ui-grid-move-columns ui-grid-height></div>
+            </div>
+            <div class="note" ng-if="!blade.currentEntities.length">{{'account-lockout.labels.no-users' | translate}}</div>
+        </div>
+    </div>
+</div>
+
+<script type="text/ng-template" id="account-lockout-user.row.html">
+    <div ng-click="grid.appScope.selectNode(row.entity)" ng-repeat="(colRenderIndex, col) in colContainer.renderedColumns track by col.uid" ui-grid-one-bind-id-grid="rowRenderIndex + '-' + col.uid + '-cell'" class="ui-grid-cell" ng-class="{'ui-grid-row-header-cell': col.isRowHeader, '__selected': row.entity.userId === grid.appScope.selectedNodeId}" role="{{col.isRowHeader ? 'rowheader' : 'gridcell'}}" ui-grid-cell></div>
+</script>

@@ -1,23 +1,181 @@
 {
   "account-lockout": {
+    "main-menu-title": "Account lockout",
     "blades": {
-      "hello-world": {
-        "title": "Hello world blade"
+      "locked": {
+        "title": "Locked for inactivity",
+        "subtitle": "Users the module locked and nobody unlocked since"
+      },
+      "upcoming": {
+        "title": "Upcoming locks",
+        "subtitle": "Users close to the end of their inactivity period, warned or not"
+      },
+      "journal": {
+        "title": "Lockout journal",
+        "subtitle": "Warnings, locks, unlocks and skipped users"
       }
+    },
+    "commands": {
+      "upcoming": "Upcoming locks",
+      "journal": "Journal"
+    },
+    "labels": {
+      "user-name": "User name",
+      "email": "E-mail",
+      "user-type": "User type",
+      "store-id": "Store ID",
+      "user-id": "User ID",
+      "inactive-since": "Inactive since",
+      "lock-date": "Lock date",
+      "locked-date": "Locked on",
+      "within-days": "Within days",
+      "mode": "Mode",
+      "apply": "Apply",
+      "no-users": "No users",
+      "no-entries": "No entries",
+      "all-events": "All events",
+      "event-date": "Date",
+      "event-type": "Event",
+      "policy-days": "Days",
+      "initiator": "Initiator",
+      "details": "Details"
+    },
+    "event-types": {
+      "WarningSent": "Warning sent",
+      "Locked": "Locked",
+      "Unlocked": "Unlocked",
+      "Skipped": "Skipped"
     }
   },
   "permissions": {
-    "account-lockout:access": "Open Account Lockout menu",
-    "account-lockout:create": "Create Account Lockout related data",
-    "account-lockout:read": "View Account Lockout related data",
-    "account-lockout:update": "Update Account Lockout related data",
-    "account-lockout:delete": "Delete Account Lockout related data"
+    "account-lockout:access": "Open the Account lockout menu",
+    "account-lockout:read": "View locked users, upcoming locks and the lockout journal"
   },
   "settings": {
     "AccountLockout": {
-      "Enabled": {
-        "title": "Account Lockout Enabled",
-        "description": "Account Lockout Enabled setting"
+      "JobEnabled": {
+        "title": "Lockout job enabled",
+        "description": "Runs the daily check that warns and locks inactive accounts. The policies decide what is done for each user type"
+      },
+      "JobCron": {
+        "title": "Lockout job schedule",
+        "description": "Cron expression of the check. Daily by default"
+      },
+      "Inactivity": {
+        "Administrator": {
+          "Mode": {
+            "title": "Administrator: mode",
+            "description": "Off: nothing is done. NotifyOnly: warnings are sent, the account is not locked. Lock: warnings are sent and the account is locked when the period ends"
+          },
+          "DaysUntilLock": {
+            "title": "Administrator: days without sign-in until lock",
+            "description": "The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock"
+          },
+          "WarningDays": {
+            "title": "Administrator: warning days",
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
+          }
+        },
+        "Manager": {
+          "Mode": {
+            "title": "Manager: mode",
+            "description": "Off: nothing is done. NotifyOnly: warnings are sent, the account is not locked. Lock: warnings are sent and the account is locked when the period ends"
+          },
+          "DaysUntilLock": {
+            "title": "Manager: days without sign-in until lock",
+            "description": "The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock"
+          },
+          "WarningDays": {
+            "title": "Manager: warning days",
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
+          }
+        },
+        "Customer": {
+          "Mode": {
+            "title": "Customer: mode",
+            "description": "Off: nothing is done. NotifyOnly: warnings are sent, the account is not locked. Lock: warnings are sent and the account is locked when the period ends"
+          },
+          "DaysUntilLock": {
+            "title": "Customer: days without sign-in until lock",
+            "description": "The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock"
+          },
+          "WarningDays": {
+            "title": "Customer: warning days",
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
+          }
+        },
+        "DefaultPolicy": {
+          "Mode": {
+            "title": "Other user types: mode",
+            "description": "Off: nothing is done. NotifyOnly: warnings are sent, the account is not locked. Lock: warnings are sent and the account is locked when the period ends"
+          },
+          "DaysUntilLock": {
+            "title": "Other user types: days without sign-in until lock",
+            "description": "The inactivity period starts at the latest of the last sign-in, the creation of the account and its last unlock"
+          },
+          "WarningDays": {
+            "title": "Other user types: warning days",
+            "description": "Days before the lock on which a warning e-mail is sent, comma-separated, for example 7,1. \"none\": no warnings"
+          }
+        },
+        "Store": {
+          "Administrator": {
+            "Mode": {
+              "title": "Administrator: mode in this store",
+              "description": "Inherit: the global policy of the user type applies. Otherwise the mode below and the values set here apply to the users of this store"
+            },
+            "DaysUntilLock": {
+              "title": "Administrator: days without sign-in until lock in this store",
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            },
+            "WarningDays": {
+              "title": "Administrator: warning days in this store",
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            }
+          },
+          "Manager": {
+            "Mode": {
+              "title": "Manager: mode in this store",
+              "description": "Inherit: the global policy of the user type applies. Otherwise the mode below and the values set here apply to the users of this store"
+            },
+            "DaysUntilLock": {
+              "title": "Manager: days without sign-in until lock in this store",
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            },
+            "WarningDays": {
+              "title": "Manager: warning days in this store",
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            }
+          },
+          "Customer": {
+            "Mode": {
+              "title": "Customer: mode in this store",
+              "description": "Inherit: the global policy of the user type applies. Otherwise the mode below and the values set here apply to the users of this store"
+            },
+            "DaysUntilLock": {
+              "title": "Customer: days without sign-in until lock in this store",
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            },
+            "WarningDays": {
+              "title": "Customer: warning days in this store",
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            }
+          },
+          "DefaultPolicy": {
+            "Mode": {
+              "title": "Other user types: mode in this store",
+              "description": "Inherit: the global policy of the user type applies. Otherwise the mode below and the values set here apply to the users of this store"
+            },
+            "DaysUntilLock": {
+              "title": "Other user types: days without sign-in until lock in this store",
+              "description": "Applies when the mode in this store is not Inherit. Empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            },
+            "WarningDays": {
+              "title": "Other user types: warning days in this store",
+              "description": "Applies when the mode in this store is not Inherit. Comma-separated, for example 7,1; \"none\": no warnings; empty: the global value applies. A saved value cannot be emptied: set the mode to Inherit to use the global policy again"
+            }
+          }
+        }
       }
     }
   }

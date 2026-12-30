@@ -1,0 +1,47 @@
+{
+  "ACCOUNT_LOCKOUT": {
+    "MENU": { "TITLE": "Account lockout" },
+    "TOOLBAR": { "REFRESH": "Refresh", "UPCOMING": "Upcoming locks", "JOURNAL": "Journal" },
+    "LOCKED": {
+      "TITLE": "Locked for inactivity",
+      "SUBTITLE": "Users the module locked and nobody unlocked since",
+      "EMPTY": "No locked users"
+    },
+    "UPCOMING": {
+      "TITLE": "Upcoming locks",
+      "SUBTITLE": "Users close to the end of their inactivity period, warned or not",
+      "EMPTY": "No upcoming locks",
+      "WITHIN": "Within {count} day | Within {count} days"
+    },
+    "JOURNAL": {
+      "TITLE": "Lockout journal",
+      "SUBTITLE": "Warnings, locks, unlocks and skipped users",
+      "EMPTY": "No entries",
+      "SEARCH": "User ID"
+    },
+    "FIELDS": {
+      "USER_NAME": "User name",
+      "EMAIL": "E-mail",
+      "USER_TYPE": "User type",
+      "STORE": "Store",
+      "USER_ID": "User ID",
+      "INACTIVE_SINCE": "Inactive since",
+      "LOCK_DATE": "Lock date",
+      "LOCKED_DATE": "Locked on",
+      "WITHIN_DAYS": "Lock within",
+      "MODE": "Mode",
+      "EVENT_DATE": "Date",
+      "EVENT_TYPE": "Event",
+      "POLICY_DAYS": "Days",
+      "INITIATOR": "Initiator",
+      "DETAILS": "Details"
+    },
+    "EVENT_TYPES": {
+      "WarningSent": "Warning sent",
+      "Locked": "Locked",
+      "Unlocked": "Unlocked",
+      "Skipped": "Skipped"
+    },
+    "ALERTS": { "LOAD_FAILED": "Could not load the list: {message}" }
+  }
+}

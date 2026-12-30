@@ -1,0 +1,3 @@
+<p>Hello {{ user_name }},</p>
+<p>You have not signed in for a long time. {% if will_lock %}Your account will be locked in {{ days_left }} day(s), on {{ lock_date }} (UTC).{% else %}Under the inactivity policy your account would be locked in {{ days_left }} day(s), on {{ lock_date }} (UTC); it is not locked automatically.{% endif %}</p>
+<p>Sign in with your password before that date to keep your account active.</p>
