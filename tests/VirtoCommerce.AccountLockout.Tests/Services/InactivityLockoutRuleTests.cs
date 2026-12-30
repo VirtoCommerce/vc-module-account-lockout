@@ -124,11 +124,11 @@ public class InactivityLockoutRuleTests
     }
 
     [Fact]
-    public async Task ProcessAsync_Should_LogInvalidPolicyOncePerUserTypeAndStore_When_PolicyIsInvalid()
+    public async Task ProcessAsync_Should_LogInvalidPolicyOncePerPolicy_When_PolicyIsInvalid()
     {
         // Arrange
         var logger = new Mock<ILogger<InactivityLockoutRule>>();
-        _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(new InactivityPolicy { ValidationError = "Days until lock must be from 1" });
+        SetupInvalidPolicyOfUser();
         var storeUser = User(400);
         storeUser.StoreId = "store";
 
@@ -138,6 +138,34 @@ public class InactivityLockoutRuleTests
         // Assert
         logger.Verify(x => x.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), null, It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Exactly(2));
         _lockoutService.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_LogInvalidPolicyOfAppliedUserType_When_AdministratorHasOtherUserType()
+    {
+        // Arrange
+        var logger = new Mock<ILogger<InactivityLockoutRule>>();
+        SetupInvalidPolicyOfUser();
+        var administrator = User(400);
+        administrator.IsAdministrator = true;
+
+        // Act
+        await CreateRule(logger.Object).ProcessAsync([administrator, User(400)], Now, CancellationToken.None);
+
+        // Assert
+        logger.Verify(x => x.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), null, It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Exactly(2));
+    }
+
+    private void SetupInvalidPolicyOfUser()
+    {
+        _policyResolver
+            .Setup(x => x.ResolveAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync((ApplicationUser user) => new InactivityPolicy
+            {
+                UserType = user.IsAdministrator ? "Administrator" : user.UserType,
+                StoreId = user.StoreId,
+                ValidationError = "Days until lock must be from 1",
+            });
     }
 
     private InactivityLockoutRule CreateRule(ILogger<InactivityLockoutRule> logger = null)

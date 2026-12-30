@@ -53,7 +53,7 @@ public class InactivityLockoutRule(
     protected virtual async Task ProcessUserAsync(ApplicationUser user, UserInactivityState state, DateTime now)
     {
         var policy = await policyResolver.ResolveAsync(user);
-        ReportInvalidPolicy(user, policy);
+        ReportInvalidPolicy(policy);
 
         var decision = InactivityEvaluator.Evaluate(user, state, policy, now);
 
@@ -118,12 +118,12 @@ public class InactivityLockoutRule(
         }
     }
 
-    protected virtual void ReportInvalidPolicy(ApplicationUser user, InactivityPolicy policy)
+    protected virtual void ReportInvalidPolicy(InactivityPolicy policy)
     {
-        if (!policy.IsValid && _reportedInvalidPolicies.Add((user.UserType, user.StoreId)))
+        if (!policy.IsValid && _reportedInvalidPolicies.Add((policy.UserType, policy.StoreId)))
         {
             logger.LogWarning("Account lockout: the inactivity policy of user type {UserType} in store {StoreId} is not applied: {Error}",
-                user.UserType, user.StoreId, policy.ValidationError);
+                policy.UserType, policy.StoreId, policy.ValidationError);
         }
     }
 }

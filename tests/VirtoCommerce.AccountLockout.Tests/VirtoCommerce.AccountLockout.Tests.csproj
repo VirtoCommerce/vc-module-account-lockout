@@ -13,6 +13,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.4.0" />
     <PackageReference Include="Moq" Version="4.21.0" />
+    <PackageReference Include="VirtoCommerce.NotificationsModule.LiquidRenderer" Version="3.1027.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -23,5 +24,8 @@
     <ProjectReference Include="..\..\src\VirtoCommerce.AccountLockout.Core\VirtoCommerce.AccountLockout.Core.csproj" />
     <ProjectReference Include="..\..\src\VirtoCommerce.AccountLockout.Data\VirtoCommerce.AccountLockout.Data.csproj" />
     <ProjectReference Include="..\..\src\VirtoCommerce.AccountLockout.Web\VirtoCommerce.AccountLockout.Web.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\VirtoCommerce.AccountLockout.Web\NotificationTemplates\**" LinkBase="NotificationTemplates" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
