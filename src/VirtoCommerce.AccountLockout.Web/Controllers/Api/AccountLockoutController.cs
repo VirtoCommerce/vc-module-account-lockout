@@ -42,7 +42,7 @@ public class AccountLockoutController(
     }
 
     /// <summary>
-    /// Search the users whose inactivity period ends between now and the given days ahead (30 by default), warned or not
+    /// Search the users whose inactivity period ends within the given days ahead (30 by default), warned or not; in the mode NotifyOnly also the users whose lock date has passed
     /// </summary>
     [HttpPost]
     [Route("upcoming/search")]

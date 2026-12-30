@@ -21,6 +21,8 @@ public class UpcomingLockSearchService(
     public const int DefaultLockWithinDays = 30;
     public const int MaxLockWithinDays = 3650;
 
+    protected const int ChunkSize = 500;
+
     public virtual async Task<InactiveUserSearchResult> SearchAsync(InactiveUserSearchCriteria criteria)
     {
         ArgumentNullException.ThrowIfNull(criteria);
@@ -145,6 +147,17 @@ public class UpcomingLockSearchService(
                 }
             }
         }
+
+        return result;
+    }
+
+    protected static InactiveUserSearchResult ToPage(IEnumerable<InactiveUser> users, InactiveUserSearchCriteria criteria)
+    {
+        var list = users.ToList();
+
+        var result = AbstractTypeFactory<InactiveUserSearchResult>.TryCreateInstance();
+        result.TotalCount = list.Count;
+        result.Results = list.Skip(criteria.Skip).Take(Math.Max(criteria.Take, 0)).ToList();
 
         return result;
     }

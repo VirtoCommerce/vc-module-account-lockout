@@ -162,16 +162,6 @@ public class InactivityLockoutService(
         }
     }
 
-    protected virtual async Task RecordRejectedLockAsync(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, IdentityResult result, DateTime now)
-    {
-        if (await stateService.TrySetSkipReasonAsync(user.Id, ModuleConstants.SkipReasons.LockRejected))
-        {
-            var errors = string.Join(", ", result.Errors.Select(x => x.Code));
-            await journalService.AddAsync(CreateEntry(user, policy, decision, LockoutJournalEventType.Skipped, now,
-                $"{ModuleConstants.SkipReasons.LockRejected}: the platform refused to save the user ({errors}); the next runs try again without a new entry"));
-        }
-    }
-
     public virtual async Task RecordUnlockAsync(ApplicationUser user, string initiator, DateTime now)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -206,6 +196,16 @@ public class InactivityLockoutService(
         entry.PolicyDays = policy.DaysUntilLock;
 
         await journalService.AddAsync(entry);
+    }
+
+    protected virtual async Task RecordRejectedLockAsync(ApplicationUser user, InactivityPolicy policy, InactivityDecision decision, IdentityResult result, DateTime now)
+    {
+        if (await stateService.TrySetSkipReasonAsync(user.Id, ModuleConstants.SkipReasons.LockRejected))
+        {
+            var errors = string.Join(", ", result.Errors.Select(x => x.Code));
+            await journalService.AddAsync(CreateEntry(user, policy, decision, LockoutJournalEventType.Skipped, now,
+                $"{ModuleConstants.SkipReasons.LockRejected}: the platform refused to save the user ({errors}); the next runs try again without a new entry"));
+        }
     }
 
     protected virtual async Task RecordMissedUnlockAsync(ApplicationUser user, DateTime now)

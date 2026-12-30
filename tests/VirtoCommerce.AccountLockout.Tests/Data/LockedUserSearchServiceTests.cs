@@ -76,15 +76,6 @@ public class LockedUserSearchServiceTests : SecurityDatabaseTestsBase
         Assert.Equal(first.Id, Assert.Single(result.Results).UserId);
     }
 
-    private Task<ApplicationUser> AddUserAsync(string storeId = null)
-    {
-        var user = User(400);
-        user.UserName = user.Id;
-        user.StoreId = storeId;
-
-        return SaveUserAsync(user);
-    }
-
     [Fact]
     public async Task SearchAsync_Should_SkipUserNotLockedInPlatform_When_NoFilterIsSet()
     {
@@ -119,6 +110,15 @@ public class LockedUserSearchServiceTests : SecurityDatabaseTestsBase
 
         // Assert
         Assert.Equal(locked.Id, Assert.Single(result.Results).UserId);
+    }
+
+    private Task<ApplicationUser> AddUserAsync(string storeId = null)
+    {
+        var user = User(400);
+        user.UserName = user.Id;
+        user.StoreId = storeId;
+
+        return SaveUserAsync(user);
     }
 
     private async Task LockAsync(params ApplicationUser[] users)

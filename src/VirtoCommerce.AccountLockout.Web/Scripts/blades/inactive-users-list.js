@@ -8,8 +8,6 @@ angular.module('VirtoCommerce.AccountLockout')
             blade.headIcon = isUpcoming ? 'fas fa-hourglass-half' : 'fas fa-user-lock';
             blade.title = isUpcoming ? 'account-lockout.blades.upcoming.title' : 'account-lockout.blades.locked.title';
             blade.subtitle = isUpcoming ? 'account-lockout.blades.upcoming.subtitle' : 'account-lockout.blades.locked.subtitle';
-            $scope.isUpcoming = isUpcoming;
-            $scope.uiGridConstants = uiGridHelper.uiGridConstants;
 
             var filter = $scope.filter = { lockWithinDays: isUpcoming ? 30 : undefined };
 

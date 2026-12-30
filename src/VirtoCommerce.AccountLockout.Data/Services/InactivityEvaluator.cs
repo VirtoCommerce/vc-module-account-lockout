@@ -39,6 +39,23 @@ public static class InactivityEvaluator
         return user.IsLockoutActive(new DateTimeOffset(DateTime.SpecifyKind(now, DateTimeKind.Utc)));
     }
 
+    public static DateTime GetInactiveSince(ApplicationUser user, UserInactivityState state)
+    {
+        var result = user.CreatedDate;
+
+        if (user.LastLoginDate > result)
+        {
+            result = user.LastLoginDate.Value;
+        }
+
+        if (state?.UnlockedDate > result)
+        {
+            result = state.UnlockedDate.Value;
+        }
+
+        return result;
+    }
+
     private static void EvaluatePeriod(ApplicationUser user, UserInactivityState state, InactivityPolicy policy, DateTime now, InactivityDecision decision)
     {
         decision.InactiveSince = GetInactiveSince(user, state);
@@ -89,23 +106,6 @@ public static class InactivityEvaluator
             decision.Action = InactivityAction.Warn;
             decision.WarningDay = warningDay;
         }
-    }
-
-    public static DateTime GetInactiveSince(ApplicationUser user, UserInactivityState state)
-    {
-        var result = user.CreatedDate;
-
-        if (user.LastLoginDate > result)
-        {
-            result = user.LastLoginDate.Value;
-        }
-
-        if (state?.UnlockedDate > result)
-        {
-            result = state.UnlockedDate.Value;
-        }
-
-        return result;
     }
 
     private static bool IsWarningOutdated(UserInactivityState state, DateTime inactiveSince, int daysLeft)
