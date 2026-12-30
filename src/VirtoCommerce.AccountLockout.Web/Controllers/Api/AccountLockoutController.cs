@@ -67,6 +67,6 @@ public class AccountLockoutController(
             return NotFound();
         }
 
-        return Ok(await policyResolver.ResolveAsync(user.UserType, user.StoreId));
+        return Ok(await policyResolver.ResolveAsync(user));
     }
 }

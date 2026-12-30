@@ -12,6 +12,8 @@ public abstract class InactivityEmailNotification : EmailNotification
 
     public string UserName { get; set; }
 
+    public bool WillLock { get; set; }
+
     public int DaysLeft { get; set; }
 
     public DateTime LockDate { get; set; }

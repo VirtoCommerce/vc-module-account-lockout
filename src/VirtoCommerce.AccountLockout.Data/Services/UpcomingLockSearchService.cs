@@ -34,12 +34,14 @@ public class UpcomingLockSearchService(
         var query = BuildQuery(userManager.Value.Users, criteria, now);
 
         var upcomingLocks = new List<InactiveUser>();
-        var storesByUserType = (await query.Select(x => new { x.UserType, x.StoreId }).Distinct().ToListAsync())
-            .ToLookup(x => x.UserType, x => x.StoreId ?? string.Empty);
+        var userGroups = (await query.Select(x => new { x.UserType, x.IsAdministrator, x.StoreId }).Distinct().ToListAsync())
+            .GroupBy(x => InactivityPolicyResolver.GetPolicyUserType(x.UserType, x.IsAdministrator), StringComparer.OrdinalIgnoreCase);
 
-        foreach (var stores in storesByUserType)
+        foreach (var userGroup in userGroups)
         {
-            var policies = await GetActivePoliciesAsync(stores.Key, stores);
+            var userTypes = userGroup.Where(x => !x.IsAdministrator).Select(x => x.UserType).Distinct().ToList();
+            var userQuery = FilterByUserType(query, userTypes, userGroup.Any(x => x.IsAdministrator));
+            var policies = await GetActivePoliciesAsync(userGroup.Key, userGroup.Select(x => x.StoreId ?? string.Empty).Distinct());
 
             if (policies.Count == 0)
             {
@@ -51,7 +53,7 @@ public class UpcomingLockSearchService(
                 var (daysUntilLock, includesOverdue) = group.Key;
                 DateTime? earliestInactiveSince = includesOverdue ? null : now.AddDays(-daysUntilLock);
                 var latestInactiveSince = lockBefore.AddDays(-daysUntilLock);
-                var users = await GetInactiveUsersAsync(query, stores.Key, group.Select(x => x.Key).ToList(), earliestInactiveSince, latestInactiveSince);
+                var users = await GetInactiveUsersAsync(userQuery, group.Select(x => x.Key).ToList(), earliestInactiveSince, latestInactiveSince);
 
                 upcomingLocks.AddRange(await GetUpcomingLocksAsync(users, policies, now, lockBefore));
             }
@@ -100,14 +102,22 @@ public class UpcomingLockSearchService(
         return policy.Mode == InactivityLockoutMode.NotifyOnly;
     }
 
-    protected virtual async Task<IList<ApplicationUser>> GetInactiveUsersAsync(IQueryable<ApplicationUser> query, string userType, IList<string> storeIds,
+    protected virtual IQueryable<ApplicationUser> FilterByUserType(IQueryable<ApplicationUser> query, IList<string> userTypes, bool includesAdministrators)
+    {
+        var namedUserTypes = userTypes.Where(x => !string.IsNullOrEmpty(x)).ToList();
+        var includesNoUserType = namedUserTypes.Count < userTypes.Count;
+
+        return query.Where(x => (includesAdministrators && x.IsAdministrator)
+            || (!x.IsAdministrator && (namedUserTypes.Contains(x.UserType) || (includesNoUserType && (x.UserType == null || x.UserType == string.Empty)))));
+    }
+
+    protected virtual async Task<IList<ApplicationUser>> GetInactiveUsersAsync(IQueryable<ApplicationUser> query, IList<string> storeIds,
         DateTime? earliestInactiveSince, DateTime latestInactiveSince)
     {
         var namedStoreIds = storeIds.Where(x => x != string.Empty).ToList();
         var includesNoStore = namedStoreIds.Count < storeIds.Count;
 
         query = query
-            .Where(x => x.UserType == userType)
             .Where(x => namedStoreIds.Contains(x.StoreId) || (includesNoStore && (x.StoreId == null || x.StoreId == string.Empty)))
             .Where(x => x.CreatedDate <= latestInactiveSince && (x.LastLoginDate == null || x.LastLoginDate <= latestInactiveSince));
 
@@ -117,7 +127,19 @@ public class UpcomingLockSearchService(
             query = query.Where(x => x.CreatedDate >= earliest || x.LastLoginDate >= earliest || unlockedUserIds.Contains(x.Id));
         }
 
-        return await query.ToListAsync();
+        return await query
+            .Select(x => new ApplicationUser
+            {
+                Id = x.Id,
+                UserName = x.UserName,
+                Email = x.Email,
+                StoreId = x.StoreId,
+                UserType = x.UserType,
+                IsAdministrator = x.IsAdministrator,
+                CreatedDate = x.CreatedDate,
+                LastLoginDate = x.LastLoginDate,
+            })
+            .ToListAsync();
     }
 
     protected virtual async Task<IList<InactiveUser>> GetUpcomingLocksAsync(IList<ApplicationUser> users, IDictionary<string, InactivityPolicy> policies, DateTime now, DateTime lockBefore)

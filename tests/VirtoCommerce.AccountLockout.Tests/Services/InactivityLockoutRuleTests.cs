@@ -25,7 +25,7 @@ public class InactivityLockoutRuleTests
 
     public InactivityLockoutRuleTests()
     {
-        _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(Policy());
+        _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(Policy());
         _stateService.Setup(x => x.GetByUserIdsAsync(It.IsAny<IEnumerable<string>>())).ReturnsAsync(_states);
         _journalService.Setup(x => x.GetLastLockDatesAsync(It.IsAny<IEnumerable<string>>())).ReturnsAsync(new Dictionary<string, DateTime>());
     }
@@ -128,7 +128,7 @@ public class InactivityLockoutRuleTests
     {
         // Arrange
         var logger = new Mock<ILogger<InactivityLockoutRule>>();
-        _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(new InactivityPolicy { ValidationError = "Days until lock must be from 1" });
+        _policyResolver.Setup(x => x.ResolveAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(new InactivityPolicy { ValidationError = "Days until lock must be from 1" });
         var storeUser = User(400);
         storeUser.StoreId = "store";
 

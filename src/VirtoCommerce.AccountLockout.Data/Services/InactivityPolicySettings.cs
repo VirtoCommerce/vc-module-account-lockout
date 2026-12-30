@@ -22,9 +22,11 @@ public class InactivityPolicySettings : IInactivityPolicySettings
 
     public IReadOnlyCollection<SettingDescriptor> StoreSettings => _storeSettings;
 
-    public bool HasUserType(string userType)
+    public string GetPolicyName(string userType)
     {
-        return !string.IsNullOrEmpty(userType) && _userTypes.Contains(userType);
+        return !string.IsNullOrEmpty(userType) && _userTypes.TryGetValue(userType, out var registeredUserType)
+            ? registeredUserType
+            : Inactivity.DefaultPolicyName;
     }
 
     public void Initialize(IEnumerable<string> userTypes)

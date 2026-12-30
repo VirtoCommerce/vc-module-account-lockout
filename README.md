@@ -4,7 +4,7 @@
 
 The module locks accounts that were inactive longer than a policy allows. It warns the user before the lock, sends a notice after it, keeps a journal of its decisions and shows who is locked and who is next.
 
-- Every user type has its own policy: Administrator, Manager, Customer and any type the installation adds to the platform list of account types. A store can override the policy of a type.
+- Every user type has its own policy: Administrator, Manager, Customer and any type the installation adds to the platform list of account types. A store can override the policy of a type. A user with the administrator flag (`IsAdministrator`) takes the Administrator policy whatever the type, as the platform gives such a user the administrator role; a user without a type takes the Customer policy. Types are matched without regard to case.
 - Activity is the last sign-in date that the platform keeps (`LastLoginDate`). A token refresh and a request with an API key do not count.
 - The lock is the platform lock (`LockoutEnd` at the maximum date), set through the platform `IUserLockoutService`, which also ends the user's sessions. An administrator unlocks in the user blade; any unlock starts the period again, also of a user the module did not lock.
 - The lists of locked users and upcoming locks and the journal are in the *Account lockout* menu of both the AngularJS admin and the Admin Shell.
@@ -28,11 +28,11 @@ The inactivity period starts at the latest of the last sign-in, the creation of 
 
 ### Settings of the old platform job
 
-When `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `true`, `CronAutoAccountsLockoutJob` becomes the default of the job schedule. A value saved in the settings wins. The days until lock come from the module defaults per user type: `LockoutMaximumDaysFromLastLogin` and the limit of locks per run are not taken over.
+Unless `IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled` is `false`, `CronAutoAccountsLockoutJob` becomes the default of the job schedule. The key is read even when it is not set, because the platform file `appsettings.Production.json` switched the old job on. A value saved in the settings wins. The days until lock come from the module defaults per user type: `LockoutMaximumDaysFromLastLogin` and the limit of locks per run are not taken over.
 
 ## Job
 
-`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. A lock that the platform refuses to save, for example of a user without an e-mail while e-mails must be unique, is skipped with the errors and journalled once; the next runs try again. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it. A lock that the platform saved but that ended with an error, for example in a handler of `UserChangedEvent`, is journalled and notified as usual. A lock that was not journalled, because the journal entry failed or the process stopped, is journalled by the next run with the date of the lock and the days of the current policy, without a notice.
+`AccountLockout.Job` runs daily (`AccountLockout.JobCron`) and can be switched off (`AccountLockout.JobEnabled`). It reads the platform users in pages, warns the users who reached a warning day and locks the users past the limit. A user with lockout disabled is skipped and journalled once. A lock that the platform refuses to save, for example of a user without an e-mail while e-mails must be unique, is skipped with the errors and journalled once; the next runs try again. A user deleted during the run is not locked, and their row of the module is removed. One run works at a time; a lock that a stopped process left unfinished is repeated by the run after the one that finds it. A lock that the platform saved but that ended with an error, for example in a handler of `UserChangedEvent`, is journalled and notified as usual; the module then ends the user's sessions itself and journals when they could not be ended. A warning whose sending failed, also in another handler of `UserInactivityWarnedEvent`, is not marked and is repeated by the next run; a warning whose journal entry failed stays marked and is written to the log. A lock that was not journalled, because the journal entry failed or the process stopped, is journalled by the next run with the date of the lock and the days of the current policy, without a notice.
 
 ## Upcoming locks
 
@@ -45,7 +45,7 @@ The list shows every user whose period ends between now and the chosen number of
 | `StaffInactivityWarningEmailNotification`, `StaffInactivityLockedEmailNotification` | A user without a store |
 | `CustomerInactivityWarningEmailNotification`, `CustomerInactivityLockedEmailNotification` | A user of a store; sent with the templates of that store, from the e-mail of the store when it is set |
 
-Template data: `user_name`, `days_left`, `lock_date`, `store_name`, `store_url`, `contact_email`.
+Template data: `user_name`, `will_lock`, `days_left`, `lock_date`, `store_name`, `store_url`, `contact_email`. `will_lock` is `false` in the mode `NotifyOnly`: the warning templates then say that the account is not locked automatically.
 
 A notification switched off in the notifications module is not sent, but the job still marks the warning day and journals `WarningSent`: switching it on again does not resend a warning of a day that passed.
 
@@ -58,7 +58,7 @@ A notification switched off in the notifications module is not sent, but the job
 | `POST api/account-lockout/journal/search` | Journal of warnings, locks, unlocks and skipped users |
 | `GET api/account-lockout/users/{userId}/policy` | The policy that applies to a user |
 
-Permissions: `account-lockout:access`, `account-lockout:read`.
+Permissions: `account-lockout:access` shows the menu, `account-lockout:read` reads the lists and the journal; a role needs both.
 
 ## Database Model
 

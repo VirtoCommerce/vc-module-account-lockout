@@ -23,6 +23,7 @@ public class InactivityLockoutServiceTests
     private readonly Mock<ILockoutJournalService> _journalService = new();
     private readonly Mock<IEventPublisher> _eventPublisher = new();
     private readonly Mock<IUserLockoutService> _userLockoutService = new();
+    private readonly Mock<IUserSessionsService> _userSessionsService = new();
     private readonly Mock<UserManager<ApplicationUser>> _userManager = new(Mock.Of<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
 
     [Fact]
@@ -39,6 +40,22 @@ public class InactivityLockoutServiceTests
         Assert.True(result);
         _eventPublisher.Verify(x => x.Publish(It.Is<UserInactivityWarnedEvent>(e => e.User == user && e.WarningDay == 7 && e.DaysLeft == 7), default), Times.Once);
         _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.WarningSent && e.UserId == user.Id && e.PolicyDays == 90)), Times.Once);
+    }
+
+    [Fact]
+    public async Task WarnAsync_Should_KeepWarning_When_JournalEntryFails()
+    {
+        // Arrange
+        var user = User(83);
+        _stateService.Setup(x => x.TryMarkWarningAsync(user.Id, null, 7, Now)).ReturnsAsync(true);
+        _journalService.Setup(x => x.AddAsync(It.IsAny<LockoutJournalEntry>())).ThrowsAsync(new InvalidOperationException());
+
+        // Act
+        var result = await CreateService().WarnAsync(user, Policy(), Decision(user, warningDay: 7), Now);
+
+        // Assert
+        Assert.True(result);
+        _stateService.Verify(x => x.RevertWarningAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<DateTime?>()), Times.Never);
     }
 
     [Fact]
@@ -171,7 +188,7 @@ public class InactivityLockoutServiceTests
     }
 
     [Fact]
-    public async Task LockAsync_Should_KeepMarkAndWriteJournal_When_LockIsSavedButUserChangedHandlerFails()
+    public async Task LockAsync_Should_KeepMarkTerminateSessionsAndWriteJournal_When_LockIsSavedButUserChangedHandlerFails()
     {
         // Arrange
         var user = User(400);
@@ -190,6 +207,45 @@ public class InactivityLockoutServiceTests
         _stateService.Verify(x => x.RevertLockAsync(It.IsAny<string>()), Times.Never);
         _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Locked && e.UserId == user.Id)), Times.Once);
         _eventPublisher.Verify(x => x.Publish(It.IsAny<UserLockedForInactivityEvent>(), default), Times.Once);
+        _userSessionsService.Verify(x => x.TerminateAllUserSessionsOrThrow(user.Id), Times.Once);
+    }
+
+    [Fact]
+    public async Task LockAsync_Should_JournalOpenSessions_When_SessionsAreNotTerminatedAfterUserChangedHandlerFails()
+    {
+        // Arrange
+        var user = User(400);
+        var lockedUser = User(400);
+        lockedUser.Id = user.Id;
+        lockedUser.LockoutEnd = DateTimeOffset.MaxValue;
+        _userManager.SetupSequence(x => x.FindByIdAsync(user.Id)).ReturnsAsync(user).ReturnsAsync(lockedUser);
+        _stateService.Setup(x => x.TryMarkLockedAsync(user.Id, Now)).ReturnsAsync(true);
+        _userLockoutService.Setup(x => x.LockAsync(It.IsAny<ApplicationUser>())).ThrowsAsync(new InvalidOperationException());
+        _userSessionsService.Setup(x => x.TerminateAllUserSessionsOrThrow(user.Id)).ThrowsAsync(new InvalidOperationException());
+
+        // Act
+        var result = await CreateService().LockAsync(user, Policy(), Decision(user), Now);
+
+        // Assert
+        Assert.True(result);
+        _journalService.Verify(x => x.AddAsync(It.Is<LockoutJournalEntry>(e => e.EventType == LockoutJournalEventType.Locked && e.Details.Contains("sessions"))), Times.Once);
+    }
+
+    [Fact]
+    public async Task LockAsync_Should_DeleteState_When_UserIsDeleted()
+    {
+        // Arrange
+        var user = User(400);
+        _stateService.Setup(x => x.TryMarkLockedAsync(user.Id, Now)).ReturnsAsync(true);
+
+        // Act
+        var result = await CreateService().LockAsync(user, Policy(), Decision(user), Now);
+
+        // Assert
+        Assert.False(result);
+        _stateService.Verify(x => x.DeleteAsync(user.Id), Times.Once);
+        _userLockoutService.VerifyNoOtherCalls();
+        _journalService.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -364,6 +420,7 @@ public class InactivityLockoutServiceTests
             _eventPublisher.Object,
             ScopedFactory.Of(_userManager.Object),
             ScopedFactory.Of(_userLockoutService.Object),
+            ScopedFactory.Of(_userSessionsService.Object),
             NullLogger<InactivityLockoutService>.Instance);
     }
 }

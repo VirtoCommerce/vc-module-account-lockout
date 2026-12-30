@@ -128,7 +128,7 @@ public class Module : IModule, IHasConfiguration
     {
         var options = Configuration.GetSection(LegacyInactivityJobOptions.SectionName).Get<LegacyInactivityJobOptions>() ?? new LegacyInactivityJobOptions();
 
-        if (options.AutoAccountsLockoutJobEnabled && !string.IsNullOrWhiteSpace(options.CronAutoAccountsLockoutJob))
+        if (options.AutoAccountsLockoutJobEnabled != false && !string.IsNullOrWhiteSpace(options.CronAutoAccountsLockoutJob))
         {
             General.JobCron.DefaultValue = options.CronAutoAccountsLockoutJob;
         }

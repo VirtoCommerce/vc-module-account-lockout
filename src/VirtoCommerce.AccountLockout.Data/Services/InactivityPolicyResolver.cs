@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Core.Services;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.StoreModule.Core.Model;
 using static VirtoCommerce.AccountLockout.Core.ModuleConstants.Settings;
@@ -14,9 +15,16 @@ namespace VirtoCommerce.AccountLockout.Data.Services;
 
 public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactivityPolicySettings policySettings) : IInactivityPolicyResolver
 {
+    public virtual Task<InactivityPolicy> ResolveAsync(ApplicationUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return ResolveAsync(GetPolicyUserType(user.UserType, user.IsAdministrator), user.StoreId);
+    }
+
     public virtual async Task<InactivityPolicy> ResolveAsync(string userType, string storeId)
     {
-        var policyName = policySettings.HasUserType(userType) ? userType : Inactivity.DefaultPolicyName;
+        var policyName = policySettings.GetPolicyName(userType);
         var (values, inheritsDefaultPolicy) = await GetGlobalPolicyValuesAsync(policyName);
 
         var policy = AbstractTypeFactory<InactivityPolicy>.TryCreateInstance();
@@ -38,6 +46,16 @@ public class InactivityPolicyResolver(ISettingsManager settingsManager, IInactiv
         ApplyValues(policy, values);
 
         return policy;
+    }
+
+    public static string GetPolicyUserType(string userType, bool isAdministrator)
+    {
+        if (isAdministrator)
+        {
+            return nameof(UserType.Administrator);
+        }
+
+        return string.IsNullOrEmpty(userType) ? nameof(UserType.Customer) : userType;
     }
 
     protected virtual void ApplyValues(InactivityPolicy policy, PolicyValues values)

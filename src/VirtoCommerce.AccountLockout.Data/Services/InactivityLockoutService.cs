@@ -20,6 +20,7 @@ public class InactivityLockoutService(
     IEventPublisher eventPublisher,
     IScopedFactory<UserManager<ApplicationUser>> userManagerFactory,
     IScopedFactory<IUserLockoutService> userLockoutServiceFactory,
+    IScopedFactory<IUserSessionsService> userSessionsServiceFactory,
     ILogger<InactivityLockoutService> logger)
     : IInactivityLockoutService
 {
@@ -54,8 +55,15 @@ public class InactivityLockoutService(
             throw;
         }
 
-        await journalService.AddAsync(CreateEntry(user, policy, decision, LockoutJournalEventType.WarningSent, now,
-            $"Warning {decision.WarningDay} day(s) before the lock on {decision.LockDate:yyyy-MM-dd}; mode {policy.Mode}"));
+        try
+        {
+            await journalService.AddAsync(CreateEntry(user, policy, decision, LockoutJournalEventType.WarningSent, now,
+                $"Warning {decision.WarningDay} day(s) before the lock on {decision.LockDate:yyyy-MM-dd}; mode {policy.Mode}"));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Account lockout: user {UserId} is warned, but the journal entry failed", user.Id);
+        }
 
         return true;
     }
@@ -77,6 +85,12 @@ public class InactivityLockoutService(
         try
         {
             currentUser = await FindUserAsync(user.Id);
+
+            if (currentUser == null)
+            {
+                await stateService.DeleteAsync(user.Id);
+                return false;
+            }
 
             if (!IsStillDueForLock(user, currentUser, now))
             {
@@ -106,7 +120,7 @@ public class InactivityLockoutService(
             }
 
             logger.LogError(ex, "Account lockout: user {UserId} is locked, but the lock ended with an error", user.Id);
-            result = IdentityResult.Success;
+            result = await TryTerminateSessionsAsync(user.Id) ? IdentityResult.Success : IdentityResult.Failed(CommonErrorDescriber.SessionsNotTerminated());
         }
 
         logger.LogInformation("Account lockout: user {UserId} locked for inactivity since {InactiveSince}", user.Id, decision.InactiveSince);
@@ -243,6 +257,23 @@ public class InactivityLockoutService(
         return await userManager.Value.FindByIdAsync(userId);
     }
 
+    protected virtual async Task<bool> TryTerminateSessionsAsync(string userId)
+    {
+        try
+        {
+            using var userSessionsService = userSessionsServiceFactory.Create();
+            await userSessionsService.Value.TerminateAllUserSessionsOrThrow(userId);
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Account lockout: user {UserId} is locked, but their sessions could not be terminated", userId);
+
+            return false;
+        }
+    }
+
     protected static bool IsLockedWithLiveSessions(IdentityResult result)
     {
         return result.Errors.Any(x => x.Code == CommonErrorDescriber.SessionsNotTerminatedCode);
@@ -250,8 +281,7 @@ public class InactivityLockoutService(
 
     protected virtual bool IsStillDueForLock(ApplicationUser evaluatedUser, ApplicationUser currentUser, DateTime now)
     {
-        return currentUser != null
-            && currentUser.LockoutEnabled
+        return currentUser.LockoutEnabled
             && !InactivityEvaluator.IsLocked(currentUser, now)
             && currentUser.LastLoginDate == evaluatedUser.LastLoginDate;
     }

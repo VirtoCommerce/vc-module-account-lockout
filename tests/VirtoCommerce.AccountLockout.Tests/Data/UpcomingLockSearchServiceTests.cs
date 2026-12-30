@@ -166,6 +166,36 @@ public sealed class UpcomingLockSearchServiceTests : SecurityDatabaseTestsBase
         Assert.Equal("second", Assert.Single(result.Results).UserName);
     }
 
+    [Fact]
+    public async Task SearchAsync_Should_UseAdministratorPolicy_When_UserIsAdministratorOfOtherType()
+    {
+        // Arrange
+        _policyResolver.Setup(x => x.ResolveAsync("Administrator", string.Empty)).ReturnsAsync(Policy(days: 60));
+        var administrator = await AddUserAsync("administrator", 55, x => x.IsAdministrator = true);
+        await AddUserAsync("customer", 55);
+
+        // Act
+        var result = await SearchAsync(withinDays: 14);
+
+        // Assert
+        var row = Assert.Single(result.Results);
+        Assert.Equal(administrator.Id, row.UserId);
+        Assert.Equal(Now.AddDays(5), row.ExpectedLockDate);
+    }
+
+    [Fact]
+    public async Task SearchAsync_Should_UseCustomerPolicy_When_UserHasNoType()
+    {
+        // Arrange
+        var withoutType = await AddUserAsync("without-type", 85, x => x.UserType = null);
+
+        // Act
+        var result = await SearchAsync(withinDays: 14);
+
+        // Assert
+        Assert.Equal(withoutType.Id, Assert.Single(result.Results).UserId);
+    }
+
     private void SetupPolicy(string storeId, InactivityPolicy policy)
     {
         _policyResolver.Setup(x => x.ResolveAsync("Customer", storeId)).ReturnsAsync(policy);

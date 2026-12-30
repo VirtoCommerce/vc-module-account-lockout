@@ -120,11 +120,35 @@ public sealed class ModuleTests : IDisposable
     }
 
     [Fact]
+    public void Initialize_Should_TakeScheduleOfRemovedPlatformJob_When_ItsSwitchIsNotSet()
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+        {
+            ["IdentityOptions:Lockout:CronAutoAccountsLockoutJob"] = "0 3 * * *",
+        }).Build();
+
+        try
+        {
+            // Act
+            StartModule(configuration);
+
+            // Assert
+            Assert.Equal("0 3 * * *", General.JobCron.DefaultValue);
+        }
+        finally
+        {
+            General.JobCron.DefaultValue = General.DefaultJobCron;
+        }
+    }
+
+    [Fact]
     public void Initialize_Should_KeepDefaultSchedule_When_RemovedPlatformJobWasDisabled()
     {
         // Arrange
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
+            ["IdentityOptions:Lockout:AutoAccountsLockoutJobEnabled"] = "false",
             ["IdentityOptions:Lockout:CronAutoAccountsLockoutJob"] = "0 3 * * *",
         }).Build();
 

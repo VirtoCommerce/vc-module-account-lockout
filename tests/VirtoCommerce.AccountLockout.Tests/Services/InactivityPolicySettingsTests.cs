@@ -18,10 +18,27 @@ public class InactivityPolicySettingsTests
         settings.Initialize(["Administrator", "Manager", "Customer", "Vendor", "customer"]);
 
         // Assert
-        Assert.True(settings.HasUserType("vendor"));
+        Assert.Equal("Vendor", settings.GetPolicyName("vendor"));
         Assert.Equal(5 * 3, settings.GlobalSettings.Count);
         Assert.Equal(5 * 3, settings.StoreSettings.Count);
         Assert.Contains(settings.GlobalSettings, x => x.Name == Inactivity.ModeName(Inactivity.DefaultPolicyName));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Partner")]
+    public void GetPolicyName_Should_ReturnDefaultPolicy_When_TypeIsNotRegistered(string userType)
+    {
+        // Arrange
+        var settings = Create();
+        settings.Initialize(["Administrator", "Customer"]);
+
+        // Act
+        var policyName = settings.GetPolicyName(userType);
+
+        // Assert
+        Assert.Equal(Inactivity.DefaultPolicyName, policyName);
     }
 
     [Theory]

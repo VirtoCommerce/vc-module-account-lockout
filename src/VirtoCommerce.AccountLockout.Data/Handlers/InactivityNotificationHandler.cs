@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.AccountLockout.Core.Events;
+using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Core.Notifications;
 using VirtoCommerce.NotificationsModule.Core.Extensions;
 using VirtoCommerce.NotificationsModule.Core.Services;
@@ -58,6 +59,7 @@ public class InactivityNotificationHandler(
 
         notification.To = user.Email;
         notification.UserName = user.UserName;
+        notification.WillLock = message.Policy?.Mode != InactivityLockoutMode.NotifyOnly;
         notification.DaysLeft = daysLeft;
         notification.LockDate = message.LockDate;
         ApplyStore(notification, store);

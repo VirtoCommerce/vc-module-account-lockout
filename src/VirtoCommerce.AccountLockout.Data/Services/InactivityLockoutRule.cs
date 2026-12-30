@@ -52,7 +52,7 @@ public class InactivityLockoutRule(
 
     protected virtual async Task ProcessUserAsync(ApplicationUser user, UserInactivityState state, DateTime now)
     {
-        var policy = await policyResolver.ResolveAsync(user.UserType, user.StoreId);
+        var policy = await policyResolver.ResolveAsync(user);
         ReportInvalidPolicy(user, policy);
 
         var decision = InactivityEvaluator.Evaluate(user, state, policy, now);
@@ -108,7 +108,7 @@ public class InactivityLockoutRule(
 
             try
             {
-                var policy = await policyResolver.ResolveAsync(user.UserType, user.StoreId);
+                var policy = await policyResolver.ResolveAsync(user);
                 await lockoutService.RecordMissingLockAsync(user, policy, InactivityEvaluator.GetInactiveSince(user, state), state.LockedDate.Value);
             }
             catch (Exception ex)

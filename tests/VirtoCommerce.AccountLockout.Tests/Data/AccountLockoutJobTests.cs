@@ -169,6 +169,7 @@ public class AccountLockoutJobTests : SecurityDatabaseTestsBase
             _eventPublisher.Object,
             ScopedFactory.Of(_userManager.Object),
             ScopedFactory.Of(_userLockoutService.Object),
+            ScopedFactory.Of(Mock.Of<IUserSessionsService>()),
             NullLogger<InactivityLockoutService>.Instance);
         var rule = new InactivityLockoutRule(CreatePolicyResolver(), stateService, lockoutService, new LockoutJournalService(CreateRepository), NullLogger<InactivityLockoutRule>.Instance);
 

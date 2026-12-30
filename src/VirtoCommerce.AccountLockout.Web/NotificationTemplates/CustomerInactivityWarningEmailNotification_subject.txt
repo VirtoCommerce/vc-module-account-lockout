@@ -1,1 +1,1 @@
-Your {{ store_name }} account will be locked for inactivity
+{{ if will_lock }}Your {{ store_name }} account will be locked for inactivity{{ else }}Your {{ store_name }} account is inactive{{ end }}

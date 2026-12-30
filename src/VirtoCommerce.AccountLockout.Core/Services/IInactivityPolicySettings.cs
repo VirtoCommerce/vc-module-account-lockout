@@ -5,7 +5,7 @@ namespace VirtoCommerce.AccountLockout.Core.Services;
 
 public interface IInactivityPolicySettings
 {
-    bool HasUserType(string userType);
+    string GetPolicyName(string userType);
 
     IReadOnlyCollection<SettingDescriptor> GlobalSettings { get; }
 

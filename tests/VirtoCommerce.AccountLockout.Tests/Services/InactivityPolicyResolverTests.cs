@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Moq;
 using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Data.Services;
+using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Settings;
 using Xunit;
 using static VirtoCommerce.AccountLockout.Core.ModuleConstants.Settings;
@@ -172,6 +173,51 @@ public class InactivityPolicyResolverTests
         // Assert
         Assert.Equal(InactivityPolicySource.UserType, policy.Source);
         Assert.Equal(InactivityLockoutMode.Lock, policy.Mode);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_ReadSettingsOfRegisteredType_When_TypeOfUserDiffersInCase()
+    {
+        // Arrange
+        _savedValues[(Inactivity.ModeName("Customer"), null)] = "Off";
+
+        // Act
+        var policy = await CreateResolver().ResolveAsync("customer", null);
+
+        // Assert
+        Assert.Equal(InactivityPolicySource.UserType, policy.Source);
+        Assert.Equal(InactivityLockoutMode.Off, policy.Mode);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_UseAdministratorPolicy_When_UserIsAdministratorOfOtherType()
+    {
+        // Arrange
+        var user = new ApplicationUser { UserType = "Customer", IsAdministrator = true };
+
+        // Act
+        var policy = await CreateResolver().ResolveAsync(user);
+
+        // Assert
+        Assert.Equal("Administrator", policy.UserType);
+        Assert.Equal(90, policy.DaysUntilLock);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task ResolveAsync_Should_UseCustomerPolicy_When_UserHasNoType(string userType)
+    {
+        // Arrange
+        _savedValues[(Inactivity.DaysUntilLockName("Customer"), null)] = 200;
+        var user = new ApplicationUser { UserType = userType };
+
+        // Act
+        var policy = await CreateResolver().ResolveAsync(user);
+
+        // Assert
+        Assert.Equal("Customer", policy.UserType);
+        Assert.Equal(200, policy.DaysUntilLock);
     }
 
     private InactivityPolicyResolver CreateResolver()

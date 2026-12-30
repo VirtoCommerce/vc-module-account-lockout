@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using VirtoCommerce.AccountLockout.Core.Events;
+using VirtoCommerce.AccountLockout.Core.Models;
 using VirtoCommerce.AccountLockout.Core.Notifications;
 using VirtoCommerce.AccountLockout.Data.Handlers;
 using VirtoCommerce.NotificationsModule.Core.Model;
@@ -70,6 +71,18 @@ public class InactivityNotificationHandlerTests
         Assert.Equal(7, notification.DaysLeft);
         Assert.Equal(Now.AddDays(7), notification.LockDate);
         Assert.Null(notification.StoreName);
+        Assert.True(notification.WillLock);
+    }
+
+    [Fact]
+    public async Task Handle_Should_SendWarningWithoutLock_When_ModeIsNotifyOnly()
+    {
+        // Act
+        await CreateHandler().Handle(new UserInactivityWarnedEvent { User = User(83), Policy = Policy(InactivityLockoutMode.NotifyOnly), LockDate = Now.AddDays(7), DaysLeft = 7 });
+
+        // Assert
+        var notification = Assert.IsType<StaffInactivityWarningEmailNotification>(Assert.Single(_sent));
+        Assert.False(notification.WillLock);
     }
 
     [Fact]
